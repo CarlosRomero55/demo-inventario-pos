@@ -1,0 +1,77 @@
+{
+  "slug": "inventario-pos",
+  "demoUrl": "/demos/inventario-pos/",
+  "imagen": "/demos/inventario-pos/capturas/dashboard.png",
+  "imagenes": [
+    "/demos/inventario-pos/capturas/dashboard.png",
+    "/demos/inventario-pos/capturas/pos.png"
+  ],
+  "es": {
+    "titulo": "Inventario + punto de venta para pymes",
+    "resumen": "Demo funcional de un sistema web de inventario y caja para ferreterías, papelerías y minimarkets: vende, controla stock, registra compras y cuadra la caja desde el navegador.",
+    "problema": "Muchas pymes controlan su inventario en cuadernos o en hojas de Excel sueltas. No saben qué producto está por agotarse, el costo real de lo que venden ni cuánto efectivo debería haber al cerrar la caja, y cada descuadre se descubre tarde.",
+    "solucion": "Un sistema que conecta ventas, compras e inventario: cada movimiento queda en el kardex con fecha, usuario y saldo, el costo se recalcula con promedio ponderado en cada compra, el POS no deja vender sin stock y el cierre de turno compara el efectivo esperado con el contado.",
+    "funcionalidades": [
+      "Login con roles: administrador (todo) y cajero (POS, cierre de turno y consulta de stock)",
+      "Dashboard con ventas de hoy, semana y mes, ticket promedio, margen bruto, top 5 productos, ventas por día y alertas de stock bajo",
+      "Productos con SKU, código de barras, categoría, unidad, costo, precio, stock mínimo y tarifa de IVA 15 % o 0 %",
+      "Compras a proveedores con varias líneas que suben el stock y recalculan el costo promedio ponderado",
+      "Kardex por producto y ajustes de inventario con motivo obligatorio",
+      "Punto de venta con búsqueda por nombre, SKU o código, descuentos por línea y global (con límite para cajero), subtotales 0 % y 15 %, pago en efectivo, tarjeta, transferencia o mixto, vuelto y ticket de 80 mm",
+      "Anulación de ventas solo por administrador y con motivo; el stock se devuelve automáticamente",
+      "Cierre de turno con ventas por método de pago y diferencia entre efectivo esperado y contado",
+      "Reportes por día, producto, categoría y cajero con exportación a CSV",
+      "Configuración del negocio, tarifa de IVA y botón para restablecer la demo"
+    ],
+    "stack": [
+      "HTML, CSS y JavaScript con ES modules (sin build)",
+      "Chart.js 4.4.1 desde CDN con integridad SRI",
+      "localStorage con versión de esquema y migraciones",
+      "Producción: Next.js + PostgreSQL (Neon) + Payload CMS en Vercel"
+    ],
+    "seguridad": [
+      "Render seguro con createElement y textContent: los datos ingresados nunca se insertan como HTML (previene XSS)",
+      "Content Security Policy restrictiva: solo scripts propios y el CDN de Chart.js con SRI",
+      "Validación de todas las entradas: números ≥ 0, precios con 2 decimales, campos obligatorios, SKU y RUC únicos",
+      "CSV exportado protegido contra inyección de fórmulas",
+      "Sin APIs externas, sin claves y sin cookies: los datos no salen del navegador",
+      "En la demo los roles son solo de interfaz. En producción se validan en el servidor (RBAC), con contraseñas cifradas con argon2, sesiones httpOnly y bitácora de auditoría"
+    ],
+    "servicioRelacionado": "Sistemas a medida",
+    "notaDemo": "Demo con datos ficticios. Usuario admin / demo123 o cajero / demo123. El ticket no tiene validez tributaria."
+  },
+  "en": {
+    "titulo": "Inventory + point of sale for small businesses",
+    "resumen": "Working demo of a web inventory and checkout system for hardware stores, stationery shops and mini-markets: sell, track stock, record purchases and balance the cash drawer from the browser.",
+    "problema": "Many small businesses track inventory in notebooks or scattered Excel sheets. They don't know which product is about to run out, the real cost of what they sell, or how much cash should be in the drawer at closing, so every shortage is discovered too late.",
+    "solucion": "A system that connects sales, purchases and inventory: every movement is logged in the stock ledger with date, user and balance, cost is recalculated with weighted average on each purchase, the POS blocks sales without stock, and the shift close compares expected versus counted cash.",
+    "funcionalidades": [
+      "Role-based login: administrator (full access) and cashier (POS, shift close and stock lookup)",
+      "Dashboard with today's, weekly and monthly sales, average ticket, gross margin, top 5 products, daily sales and low-stock alerts",
+      "Products with SKU, barcode, category, unit, cost, price, minimum stock and 15% or 0% VAT rate",
+      "Multi-line supplier purchases that increase stock and recalculate weighted average cost",
+      "Per-product stock ledger (kardex) and inventory adjustments with a mandatory reason",
+      "Point of sale with search by name, SKU or barcode, line and global discounts (capped for cashiers), 0% and 15% subtotals, cash, card, transfer or split payment, change calculation and 80 mm receipt",
+      "Sale voiding restricted to administrators with a reason; stock is returned automatically",
+      "Shift close with sales by payment method and expected vs. counted cash difference",
+      "Reports by day, product, category and cashier with CSV export",
+      "Business settings, VAT rate and a reset-demo button"
+    ],
+    "stack": [
+      "HTML, CSS and JavaScript with ES modules (no build step)",
+      "Chart.js 4.4.1 from CDN with SRI integrity",
+      "localStorage with schema versioning and migrations",
+      "Production: Next.js + PostgreSQL (Neon) + Payload CMS on Vercel"
+    ],
+    "seguridad": [
+      "Safe rendering with createElement and textContent: user input is never inserted as HTML (prevents XSS)",
+      "Strict Content Security Policy: only own scripts and the Chart.js CDN with SRI",
+      "Validation of every input: numbers ≥ 0, prices with 2 decimals, required fields, unique SKU and tax ID",
+      "Exported CSV protected against formula injection",
+      "No external APIs, keys or cookies: data never leaves the browser",
+      "In the demo, roles are UI-only. In production they are enforced server-side (RBAC), with argon2-hashed passwords, httpOnly sessions and an audit log"
+    ],
+    "servicioRelacionado": "Custom systems",
+    "notaDemo": "Demo with fictitious data. User admin / demo123 or cajero / demo123. The receipt has no tax validity."
+  }
+}
