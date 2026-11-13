@@ -1,10 +1,10 @@
 {
   "slug": "inventario-pos",
-  "demoUrl": "/demos/inventario-pos/",
-  "imagen": "/demos/inventario-pos/capturas/dashboard.png",
+  "demoUrl": "https://demo-inventario-pos.vercel.app",
+  "imagen": "https://demo-inventario-pos.vercel.app/capturas/dashboard.png",
   "imagenes": [
-    "/demos/inventario-pos/capturas/dashboard.png",
-    "/demos/inventario-pos/capturas/pos.png"
+    "https://demo-inventario-pos.vercel.app/capturas/dashboard.png",
+    "https://demo-inventario-pos.vercel.app/capturas/pos.png"
   ],
   "es": {
     "titulo": "Inventario + punto de venta para pymes",
@@ -73,5 +73,6 @@
     ],
     "servicioRelacionado": "Custom systems",
     "notaDemo": "Demo with fictitious data. User admin / demo123 or cajero / demo123. The receipt has no tax validity."
-  }
+  },
+  "repoUrl": "https://github.com/CarlosRomero55/demo-inventario-pos"
 }

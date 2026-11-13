@@ -1,6 +1,6 @@
 # Demo Inventario + POS
 
-> **Demo en vivo:** se publica en Vercel (enlace en la descripción del repositorio).
+> **Demo en vivo:** https://demo-inventario-pos.vercel.app
 > Usuarios de prueba: `admin` / `demo123` · `cajero` / `demo123`
 
 ![Dashboard de la demo](capturas/dashboard.png)
