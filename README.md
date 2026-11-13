@@ -1,5 +1,12 @@
 # Demo Inventario + POS
 
+> **Demo en vivo:** se publica en Vercel (enlace en la descripción del repositorio).
+> Usuarios de prueba: `admin` / `demo123` · `cajero` / `demo123`
+
+![Dashboard de la demo](capturas/dashboard.png)
+
+![Punto de venta](capturas/pos.png)
+
 Demo funcional de inventario y punto de venta para pymes (negocio ficticio: **Ferretería El Tornillo**, Guayaquil, USD). Es HTML + CSS + JavaScript con ES modules, sin build. Los datos viven solo en el `localStorage` del navegador.
 
 ## Cómo probarla
