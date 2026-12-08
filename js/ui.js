@@ -118,17 +118,34 @@ export function badge(texto, tipo = 'neutral') {
   return h('span', { class: `badge badge-${tipo}` }, texto);
 }
 
+// Listas largas: se muestran de a POR_PAGINA filas con un botón "Mostrar más".
+// En el celular las filas son tarjetas más altas: menos por página.
+const POR_PAGINA = window.matchMedia?.('(max-width: 640px)').matches ? 12 : 25;
+
 export function tabla(columnas, filas, { vacio = 'Sin registros', caption = '' } = {}) {
   const thead = h('thead', {}, h('tr', {}, columnas.map((c) => h('th', { scope: 'col', class: c.class || null }, c.label))));
   const tbody = h('tbody');
   if (!filas.length) {
     tbody.append(h('tr', {}, h('td', { colspan: columnas.length, class: 'empty' }, vacio)));
   }
-  for (const f of filas) {
-    tbody.append(h('tr', {}, columnas.map((c) => h('td', { class: c.class || null }, c.render ? c.render(f) : f[c.key]))));
-  }
-  return h('div', { class: 'table-wrap' },
-    h('table', {}, caption ? h('caption', { class: 'sr-only' }, caption) : null, thead, tbody));
+  const fila = (f) => h('tr', {}, columnas.map((c) => h('td', { class: c.class || null, 'data-label': c.label }, c.render ? c.render(f) : f[c.key])));
+  let mostradas = 0;
+  const mas = h('button', { type: 'button', class: 'btn btn-ghost btn-mas' });
+  const pie = h('div', { class: 'tabla-pie' }, mas);
+  const pintar = () => {
+    const tope = Math.min(filas.length, mostradas + POR_PAGINA);
+    for (let i = mostradas; i < tope; i++) tbody.append(fila(filas[i]));
+    mostradas = tope;
+    const quedan = filas.length - mostradas;
+    pie.hidden = quedan <= 0;
+    mas.textContent = `Mostrar ${Math.min(POR_PAGINA, quedan)} más · quedan ${quedan}`;
+  };
+  // Primera página más generosa para que listas medianas no necesiten el botón.
+  if (filas.length <= POR_PAGINA + 6) { filas.forEach((f) => tbody.append(fila(f))); mostradas = filas.length; pie.hidden = true; } else pintar();
+  mas.addEventListener('click', () => { const antes = mostradas; pintar(); tbody.children[antes]?.querySelector('a, button')?.focus(); });
+  return h('div', { class: 'table-block' },
+    h('div', { class: 'table-wrap' }, h('table', {}, caption ? h('caption', { class: 'sr-only' }, caption) : null, thead, tbody)),
+    pie);
 }
 
 export function encabezado(titulo, subtitulo = '', acciones = []) {

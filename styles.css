@@ -315,3 +315,33 @@ details.datos .table-wrap { margin-top: .5rem; max-height: 260px; overflow-y: au
 .desc-global .field-help { flex-basis: 100%; }
 .totals { margin: .6rem 0; font-size: .92rem; gap: .2rem 1rem; }
 .totals .total { font-size: 1.3rem; }
+
+
+/* ---------- Listas: "Mostrar más" y tarjetas en el celular ---------- */
+.tabla-pie { display: flex; justify-content: center; padding: .75rem 0 .25rem; }
+.tabla-pie[hidden] { display: none; }
+.btn-mas { min-height: 40px; }
+@media (max-width: 640px) {
+  .table-wrap { border: 0; overflow: visible; }
+  .table-wrap table, .table-wrap tbody, .table-wrap tr, .table-wrap td { display: block; width: 100%; }
+  .table-wrap thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  /* Tarjeta compacta: dos columnas de datos (etiqueta arriba, valor abajo); las acciones ocupan todo el ancho. */
+  .table-wrap tr { display: grid; grid-template-columns: 1fr 1fr; gap: .2rem 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: .6rem .8rem; margin-bottom: .6rem; box-shadow: var(--shadow); }
+  .table-wrap td { display: block; width: auto; border: 0; padding: .2rem 0; text-align: left; min-width: 0; overflow-wrap: anywhere; }
+  .table-wrap td::before { content: attr(data-label); display: block; font-size: .72rem; color: var(--muted); font-weight: 600; }
+  .table-wrap td:first-child { grid-column: 1 / -1; }
+  .table-wrap td:last-child:has(button, a.btn) { grid-column: 1 / -1; border-top: 1px dashed var(--line); padding-top: .5rem; margin-top: .2rem; }
+  .table-wrap td:last-child:has(button, a.btn)::before { content: none; }
+  .table-wrap td:last-child:has(button, a.btn) > * { margin-right: .35rem; }
+  .table-wrap td.num { text-align: left; }
+  .table-wrap td, .table-wrap tr:nth-child(even) td { background: transparent; }
+  .table-wrap td:not([data-label])::before, .table-wrap td[data-label=""]::before { content: none; }
+  .table-wrap tr:has(td.empty) { display: block; }
+  .table-wrap td.empty { text-align: center; }
+  .table-wrap td.empty::before { content: none; }
+}
+
+/* ---------- Respuesta visual: lo nuevo se resalta un momento ---------- */
+@keyframes kit-resalte { from { box-shadow: 0 0 0 3px #f2c14e, 0 0 0 9px rgb(242 193 78 / .25); } to { box-shadow: 0 0 0 0 transparent; } }
+.kit-nuevo { animation: kit-resalte 1.8s ease-out both; border-radius: var(--radius); }
+@media (prefers-reduced-motion: reduce) { .kit-nuevo { animation: none; outline: 3px solid #f2c14e; } }

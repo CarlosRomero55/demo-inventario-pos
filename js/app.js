@@ -236,7 +236,14 @@ function simularVenta() {
   const venta = registrarVenta({ lineas: conPrecio, descGlobalPct: 0, metodo: 'efectivo', pagos: { efectivo: total }, recibido: Math.ceil(total), usuario: vendedora, turnoId: turno.id });
 
   const ruta = location.hash.replace(/^#\/?/, '').split('?')[0];
-  if (VISTAS_EN_VIVO.has(ruta) && !document.querySelector('dialog[open]')) render();
+  if (VISTAS_EN_VIVO.has(ruta) && !document.querySelector('dialog[open]')) {
+    render();
+    // Resalta lo que cambió: la venta nueva en el historial o las ventas de hoy en el dashboard.
+    requestAnimationFrame(() => {
+      const n = ruta === 'ventas' ? document.querySelector('.table-wrap tbody tr') : ruta === 'dashboard' ? document.querySelector('.kpis > :first-child') : null;
+      n?.classList.add('kit-nuevo');
+    });
+  }
 
   const bajo = S.get('productos').find((p) => antes.has(p.id) && antes.get(p.id) > p.minimo && p.stock <= p.minimo);
   if (bajo) {
