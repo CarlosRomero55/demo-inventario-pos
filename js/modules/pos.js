@@ -3,6 +3,8 @@ import { h, limpiar, money, num, encabezado, boton, campo, modal, aviso, parseNu
 import { calcularTotales, registrarVenta, precioConIva, netoLinea, ivaPct } from '../domain.js';
 import { normalizar } from './productos.js';
 import { ticketVenta, imprimirTicket } from './ticket.js';
+import { abrirEscaner, verEtiquetas } from './escaner.js';
+import { abrirProforma } from './proforma.js';
 
 export default function pos(main, ctx) {
   const cfg = S.get('config');
@@ -47,6 +49,14 @@ export default function pos(main, ctx) {
   }
 
   buscar.addEventListener('input', pintarResultados);
+
+  // Escáner con la cámara: busca el código exacto y lo agrega a la venta.
+  const btnEscanear = h('button', { type: 'button', class: 'btn btn-scan', 'aria-label': 'Escanear código de barras con la cámara', onclick: () => abrirEscaner((codigo) => {
+    const p = S.get('productos').find((x) => x.activo && (x.codigo === codigo || x.sku.toLowerCase() === codigo.toLowerCase()));
+    if (!p) { aviso(`No hay un producto con el código ${codigo}.`, 'warn'); return; }
+    if (agregar(p)) aviso(`${p.nombre} agregado.`);
+    buscar.focus();
+  }) }, h('span', { class: 'btn-scan-ico', 'aria-hidden': 'true' }), h('span', {}, 'Escanear'));
   buscar.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
     e.preventDefault();
@@ -66,6 +76,9 @@ export default function pos(main, ctx) {
     pintarCarrito(); pintarResultados();
     return true;
   }
+
+  // Proforma: cotización en PDF o por WhatsApp sin registrar la venta.
+  const btnProforma = boton('Proforma (PDF / WhatsApp)', () => abrirProforma(carrito, descGlobal), { variante: 'ghost', class: 'btn btn-ghost btn-block mt' });
 
   const lineasEl = h('ul', { class: 'cart-lines', 'aria-label': 'Productos en la venta' });
   const totalesEl = h('dl', { class: 'totals' });
@@ -126,6 +139,7 @@ export default function pos(main, ctx) {
       ...par(`IVA ${ivaPct()} %`, money(t.iva)),
       ...par('Total', money(t.total), 'total'));
     btnCobrar.disabled = !carrito.length;
+    btnProforma.disabled = !carrito.length;
     btnCobrar.textContent = carrito.length ? `Cobrar ${money(t.total)}` : 'Cobrar';
   }
 
@@ -238,12 +252,13 @@ export default function pos(main, ctx) {
 
   // ---------- Layout ----------
   main.append(encabezado('Punto de venta', `Turno #${turno.id} abierto · fondo ${money(turno.fondo)}`, [
+    boton('Códigos de prueba', () => verEtiquetas(S.get('productos').filter((p) => p.activo && p.stock > 0).slice(0, 8)), { variante: 'ghost' }),
     boton('Reimprimir último', () => (ultimaVenta ? imprimirTicket(ultimaVenta) : aviso('Aún no hay ventas en esta sesión.', 'warn')), { variante: 'ghost' }),
     boton('Cierre de turno', () => ctx.navegar('cierre'), { variante: 'ghost' })]));
 
   main.append(h('div', { class: 'pos' },
     h('section', { class: 'card', 'aria-label': 'Buscar productos' },
-      h('div', { class: 'field pos-search' }, h('label', { for: 'pos-buscar' }, 'Producto'), buscar,
+      h('div', { class: 'field pos-search' }, h('label', { for: 'pos-buscar' }, 'Producto'), h('div', { class: 'pos-search-fila' }, buscar, btnEscanear),
         h('p', { class: 'field-help', id: 'pos-ayuda' }, 'Enter agrega la primera coincidencia. Prueba: "foco", "PLO-002" o un código que empiece con 200.')),
       resultados),
     h('section', { class: 'card cart', 'aria-label': 'Venta actual' },
@@ -253,6 +268,7 @@ export default function pos(main, ctx) {
         h('p', { class: 'field-help', id: 'pos-desc-help' }, ctx.esAdmin ? 'Sin límite para administrador.' : `Máximo ${limite} % para cajero.`)),
       totalesEl,
       btnCobrar,
+      btnProforma,
       boton('Vaciar venta', () => { carrito.length = 0; pintarCarrito(); pintarResultados(); }, { variante: 'ghost', class: 'btn btn-ghost btn-block mt' }))));
 
   pintarResultados();

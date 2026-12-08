@@ -11,6 +11,7 @@ import categorias from './modules/categorias.js';
 import proveedores from './modules/proveedores.js';
 import compras from './modules/compras.js';
 import kardex from './modules/kardex.js';
+import pedido from './modules/pedido.js';
 import stock from './modules/stock.js';
 import ventas from './modules/ventas.js';
 import cierre from './modules/cierre.js';
@@ -31,6 +32,7 @@ const RUTAS = {
   proveedores: { titulo: 'Proveedores', grupo: 'Inventario', roles: ADMIN, modulo: proveedores },
   compras: { titulo: 'Compras', grupo: 'Inventario', roles: ADMIN, modulo: compras },
   kardex: { titulo: 'Kardex y ajustes', grupo: 'Inventario', roles: ADMIN, modulo: kardex },
+  pedido: { titulo: 'Pedido sugerido', grupo: 'Inventario', roles: ADMIN, modulo: pedido },
   reportes: { titulo: 'Reportes', grupo: 'Análisis', roles: ADMIN, modulo: reportes },
   configuracion: { titulo: 'Configuración', grupo: 'Análisis', roles: ADMIN, modulo: configuracion }
 };
@@ -190,8 +192,10 @@ const PASO_FINAL = {
   boton: 'Seguir explorando'
 };
 const PASOS_VENTA = [
-  { preparar: () => entrarComo('cajero', 'pos'), selector: '#pos-buscar', titulo: 'Vender es rápido', texto: 'El cajero escanea o escribe. Prueba con "foco" y presiona Enter: el producto entra a la venta con su IVA.' },
-  { selector: '.cart', titulo: 'La venta se arma sola', texto: 'Subtotal, IVA 15 %, descuentos con límite para cajeros y cobro en efectivo, tarjeta o transferencia. Al cobrar, el stock baja al instante.' }
+  { preparar: () => entrarComo('cajero', 'pos'), selector: '#pos-buscar', titulo: 'Vender es rápido', texto: 'El cajero escribe el nombre o el código. Prueba con "foco" y presiona Enter: el producto entra a la venta con su IVA.' },
+  { selector: '.btn-scan', titulo: 'O con la cámara del celular', texto: 'Toca Escanear y apunta al código de barras: el producto entra solo. En "Códigos de prueba" tienes etiquetas para probarlo desde otro dispositivo.' },
+  { selector: '.cart', titulo: 'La venta se arma sola', texto: 'Subtotal, IVA 15 %, descuentos con límite para cajeros y cobro en efectivo, tarjeta o transferencia. Al cobrar, el stock baja al instante.' },
+  { selector: '.cart .btn-block.mt', titulo: '¿El cliente solo quiere precio?', texto: 'Arma la proforma con los mismos productos y envíala en PDF o por WhatsApp, sin registrar la venta.' }
 ];
 const PASOS_CIERRE = [
   { preparar: () => entrarComo('cajero', 'cierre'), selector: '.summary', titulo: 'Cierre de caja sin calculadora', texto: 'Al terminar el turno, el sistema suma lo vendido por método de pago y te dice cuánto efectivo debería haber en caja.' },
@@ -199,7 +203,11 @@ const PASOS_CIERRE = [
 ];
 const PASOS_DASHBOARD = [
   { preparar: () => entrarComo('admin', 'dashboard'), selector: '.kpis', titulo: 'Tu negocio en una mirada', texto: 'Ventas del día y del mes, ticket promedio y margen. Todo se calcula con las ventas reales del sistema.' },
+  { selector: '.preg-chips', titulo: 'Pregúntale a tu negocio', texto: 'Toca una pregunta: qué se vende más, a qué hora, cuánto ganaste o qué reponer. La respuesta sale de tus propias ventas.' },
   { selector: '.alert-list, .grid-3 .card:last-child', titulo: 'Te avisa antes de quedarte sin stock', texto: 'Los productos bajo el mínimo aparecen aquí, con un acceso directo para registrar la compra.' }
+];
+const PASOS_PEDIDO = [
+  { preparar: () => entrarComo('admin', 'pedido'), selector: '.pedido-prov', titulo: 'El pedido se arma solo', texto: 'Según lo que vendes cada día, el sistema calcula cuánto pedir a cada proveedor y deja el mensaje de WhatsApp listo para enviar.' }
 ];
 
 const kit = iniciarKit({
@@ -208,12 +216,14 @@ const kit = iniciarKit({
   venta: '¿Quieres uno así? Hablemos',
   recorrido: [
     { titulo: `Bienvenido a ${S.get('config').negocio}`, texto: 'Un negocio ficticio con 3 meses de ventas. En 1 minuto te muestro lo que hace el sistema; puedes cerrar el recorrido cuando quieras.' },
-    ...PASOS_DASHBOARD, ...PASOS_VENTA, ...PASOS_CIERRE, PASO_FINAL
+    ...PASOS_DASHBOARD, ...PASOS_PEDIDO, ...PASOS_VENTA, ...PASOS_CIERRE, PASO_FINAL
   ],
   escenarios: {
     venta: { pasos: [...PASOS_VENTA, PASO_FINAL] },
     'cierre-de-caja': { pasos: [...PASOS_CIERRE, PASO_FINAL] },
-    dashboard: { pasos: [...PASOS_DASHBOARD, PASO_FINAL] }
+    dashboard: { pasos: [...PASOS_DASHBOARD, PASO_FINAL] },
+    pedido: { pasos: [...PASOS_PEDIDO, PASO_FINAL] },
+    escaner: { pasos: [...PASOS_VENTA, PASO_FINAL] }
   },
   restablecer: () => { S.reset(); location.hash = ''; render(); },
   simulacion: { cadaMs: [18000, 32000], tick: simularVenta }

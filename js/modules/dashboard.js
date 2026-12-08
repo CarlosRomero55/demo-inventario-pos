@@ -2,6 +2,7 @@ import * as S from '../store.js';
 import { h, money, num, pct, tabla, encabezado, tarjeta, boton, claveDia, inicioDia, round2 } from '../ui.js';
 import { ventasEmitidas, productosStockBajo, nombreCategoria } from '../domain.js';
 import { graficoBarras } from '../charts.js';
+import { tarjetaPregunta } from './pregunta.js';
 
 const netoSinIva = (v) => v.sub0 + v.sub15;
 const costoVenta = (v) => v.lineas.reduce((s, l) => s + l.cant * l.costo, 0);
@@ -107,6 +108,7 @@ export default function dashboard(main, ctx) {
     cajaAlertas.lastChild.classList.add('mt');
   }
 
+  main.append(tarjetaPregunta(ctx));
   main.append(h('div', { class: 'grid grid-3' }, cajaDias, h('div', { class: 'grid' }, cajaAlertas)));
   main.append(h('div', { class: 'grid grid-2 mt-1' }, cajaTop, resumenMetodos(vMes)));
 

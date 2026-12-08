@@ -345,3 +345,80 @@ details.datos .table-wrap { margin-top: .5rem; max-height: 260px; overflow-y: au
 @keyframes kit-resalte { from { box-shadow: 0 0 0 3px #f2c14e, 0 0 0 9px rgb(242 193 78 / .25); } to { box-shadow: 0 0 0 0 transparent; } }
 .kit-nuevo { animation: kit-resalte 1.8s ease-out both; border-radius: var(--radius); }
 @media (prefers-reduced-motion: reduce) { .kit-nuevo { animation: none; outline: 3px solid #f2c14e; } }
+
+/* =================== Funciones nuevas: escáner, proforma, pedido sugerido, preguntas =================== */
+.btn-wa { background: #1f8f4e; color: #fff; border-color: #1f8f4e; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+.btn-wa:hover { background: #18773f; color: #fff; }
+.pill { display: inline-block; padding: .1rem .55rem; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); font-size: .8rem; }
+.pill-warn { background: var(--warn-soft); border-color: transparent; color: var(--warn); font-weight: 600; }
+
+/* Escáner */
+.pos-search-fila { display: flex; gap: .5rem; align-items: stretch; }
+.pos-search-fila input { flex: 1; min-width: 0; }
+.btn-scan { display: inline-flex; align-items: center; gap: .45rem; white-space: nowrap; background: var(--ink); color: #fff; border-color: var(--ink); }
+.btn-scan:hover { background: #000; color: #fff; }
+.btn-scan-ico { width: 18px; height: 14px; background:
+  linear-gradient(#fff, #fff) left/2px 100% no-repeat, linear-gradient(#fff, #fff) 4px 0/1px 100% no-repeat,
+  linear-gradient(#fff, #fff) 7px 0/2px 100% no-repeat, linear-gradient(#fff, #fff) 11px 0/1px 100% no-repeat,
+  linear-gradient(#fff, #fff) 14px 0/2px 100% no-repeat, linear-gradient(#fff, #fff) right/1px 100% no-repeat; }
+dialog.modal.modal-escaner { width: min(30rem, calc(100vw - 1.5rem)); }
+.esc { display: grid; gap: .75rem; }
+.esc-visor { position: relative; aspect-ratio: 4 / 3; background: #111; border-radius: 12px; overflow: hidden; }
+.esc-video { width: 100%; height: 100%; object-fit: cover; }
+.esc-marco { position: absolute; inset: 22% 10%; border: 3px solid rgb(255 255 255 / .9); border-radius: 12px; box-shadow: 0 0 0 9999px rgb(0 0 0 / .35); }
+.esc-laser { position: absolute; left: 6%; right: 6%; top: 50%; height: 2px; background: #ff3b30; box-shadow: 0 0 8px #ff3b30; animation: esc-laser 1.6s ease-in-out infinite alternate; }
+@keyframes esc-laser { from { top: 12%; } to { top: 88%; } }
+.esc-ok .esc-marco { border-color: #3ddc84; }
+.esc-ok .esc-laser { display: none; }
+.esc-estado { margin: 0; color: var(--ink-2); }
+.esc-form { display: flex; gap: .5rem; }
+.esc-form input { flex: 1; min-width: 0; }
+@media (prefers-reduced-motion: reduce) { .esc-laser { animation: none; } }
+
+/* Etiquetas de prueba */
+.etiquetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .75rem; }
+.etiqueta { margin: 0; padding: .5rem; border: 1px solid var(--line); border-radius: 8px; background: #fff; text-align: center; }
+.etiqueta figcaption { font-size: .8rem; color: var(--ink-2); margin-top: .25rem; }
+.barcode { width: 100%; height: auto; display: block; }
+
+/* Proforma */
+.proforma-vista { margin-top: .75rem; border: 1px solid var(--line); border-radius: 10px; padding: 1rem; background: #fff; max-height: 55vh; overflow: auto; }
+.proforma { font-size: .9rem; color: #1b1b1b; }
+.proforma-cab { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 2px solid var(--accent); padding-bottom: .6rem; margin-bottom: .6rem; }
+.proforma-cab p { margin: 0; }
+.proforma-negocio { font-weight: 700; font-size: 1.05rem; }
+.proforma-num { text-align: right; }
+.proforma-tit { font-weight: 800; font-size: 1.2rem; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
+.proforma table { width: 100%; margin: .6rem 0; }
+.proforma-tot { display: grid; grid-template-columns: 1fr auto; gap: .2rem 1rem; max-width: 18rem; margin-left: auto; }
+.proforma-tot dd { margin: 0; text-align: right; }
+.proforma-tot .total { font-weight: 800; font-size: 1.05rem; border-top: 1px solid var(--line); padding-top: .3rem; }
+.proforma-pie { color: var(--muted); font-size: .8rem; margin-top: .8rem; }
+@media print {
+  #print-area .proforma { width: auto; padding: 12mm; font-size: 11pt; }
+  #print-area .etiquetas-imp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6mm; padding: 8mm; }
+}
+
+/* Pedido sugerido */
+.pedido-resumen { font-weight: 600; margin: 0 0 1rem; }
+.pedido-grupos { display: grid; gap: 1rem; }
+.pedido-prov-cab { display: flex; justify-content: space-between; gap: 1rem; align-items: start; }
+.pedido-sub { font-weight: 700; margin: 0; }
+.pedido-lineas { list-style: none; margin: .5rem 0; padding: 0; }
+.pedido-lineas li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1rem; padding: .6rem 0; border-bottom: 1px dashed var(--line); }
+.pedido-datos { display: flex; flex-wrap: wrap; gap: .4rem .9rem; align-items: center; font-size: .9rem; }
+.pedido-pedir { color: var(--accent-strong); }
+.pedido-acciones { display: flex; justify-content: flex-end; margin-top: .6rem; }
+
+/* Pregúntale a tu negocio */
+.preg-chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+.preg-chip { min-height: 38px; padding: .4rem .85rem; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: inherit; font-size: .9rem; cursor: pointer; }
+.preg-chip:hover { border-color: var(--accent); }
+.preg-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.preg-chip:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.preg-respuesta { margin-top: .9rem; min-height: 3.2rem; }
+.preg-p { margin: 0; padding: .8rem 1rem; border-radius: 10px; background: var(--accent-soft); animation: preg-in .3s ease both; }
+.preg-q { display: block; font-size: .8rem; color: var(--muted); font-weight: 600; margin-bottom: .2rem; }
+.preg-a { font-size: 1rem; line-height: 1.5; }
+@keyframes preg-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .preg-p { animation: none; } }
