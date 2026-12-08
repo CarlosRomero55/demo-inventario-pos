@@ -334,7 +334,7 @@ details.datos .table-wrap { margin-top: .5rem; max-height: 260px; overflow-y: au
   .table-wrap td:last-child:has(button, a.btn)::before { content: none; }
   .table-wrap td:last-child:has(button, a.btn) > * { margin-right: .35rem; }
   .table-wrap td.num { text-align: left; }
-  .table-wrap td, .table-wrap tr:nth-child(even) td { background: transparent; }
+  .table-wrap td, .table-wrap tr:nth-child(even) td, .table-wrap tbody tr:hover td { background: transparent; }
   .table-wrap td:not([data-label])::before, .table-wrap td[data-label=""]::before { content: none; }
   .table-wrap tr:has(td.empty) { display: block; }
   .table-wrap td.empty { text-align: center; }
