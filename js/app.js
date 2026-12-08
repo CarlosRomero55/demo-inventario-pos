@@ -1,7 +1,8 @@
 // Arranque, sesión y router por hash (#/dashboard, #/pos, ...).
 import * as S from './store.js';
-import { h, limpiar, boton, campo, aviso, marcarError, limpiarErrores } from './ui.js';
-import { abrirTurno, turnoAbierto } from './domain.js';
+import { h, limpiar, boton, campo, aviso, marcarError, limpiarErrores, money } from './ui.js';
+import { abrirTurno, turnoAbierto, registrarVenta, calcularTotales } from './domain.js';
+import { iniciarKit } from './demo-kit.js';
 
 import dashboard from './modules/dashboard.js';
 import pos from './modules/pos.js';
@@ -170,3 +171,80 @@ S.init();
 if (!S.esPersistente()) aviso('Tu navegador no permite guardar datos: la demo funcionará solo mientras la pestaña esté abierta.', 'warn');
 window.addEventListener('hashchange', render);
 render();
+
+// ---------- Kit de demo: recorrido, escenarios y simulación en vivo ----------
+function entrarComo(usuario, ruta) {
+  const u = S.get('usuarios').find((x) => x.usuario === usuario);
+  const actual = usuarioActual();
+  if (!actual || actual.id !== u.id) {
+    S.set('sesion', { usuarioId: u.id, desde: new Date().toISOString() });
+    if (!turnoAbierto(u.id)) abrirTurno(u, Number(S.get('config').fondoCaja) || 0);
+  }
+  if (location.hash === `#/${ruta}`) render(); else navegar(ruta);
+}
+
+const PASO_FINAL = {
+  selector: '.kit-barra__cta',
+  titulo: '¿Te sirve algo así?',
+  texto: 'Este sistema se adapta a tu negocio: tus productos, tu forma de cobrar y tus reportes. Escríbeme y lo conversamos sin compromiso.',
+  boton: 'Seguir explorando'
+};
+const PASOS_VENTA = [
+  { preparar: () => entrarComo('cajero', 'pos'), selector: '#pos-buscar', titulo: 'Vender es rápido', texto: 'El cajero escanea o escribe. Prueba con "foco" y presiona Enter: el producto entra a la venta con su IVA.' },
+  { selector: '.cart', titulo: 'La venta se arma sola', texto: 'Subtotal, IVA 15 %, descuentos con límite para cajeros y cobro en efectivo, tarjeta o transferencia. Al cobrar, el stock baja al instante.' }
+];
+const PASOS_CIERRE = [
+  { preparar: () => entrarComo('cajero', 'cierre'), selector: '.summary', titulo: 'Cierre de caja sin calculadora', texto: 'Al terminar el turno, el sistema suma lo vendido por método de pago y te dice cuánto efectivo debería haber en caja.' },
+  { selector: '#contado, [name="contado"]', titulo: 'Cuenta y compara', texto: 'Escribe el efectivo contado: al instante ves si la caja cuadra, sobra o falta. Si hay diferencia, pide una observación.' }
+];
+const PASOS_DASHBOARD = [
+  { preparar: () => entrarComo('admin', 'dashboard'), selector: '.kpis', titulo: 'Tu negocio en una mirada', texto: 'Ventas del día y del mes, ticket promedio y margen. Todo se calcula con las ventas reales del sistema.' },
+  { selector: '.alert-list, .grid-3 .card:last-child', titulo: 'Te avisa antes de quedarte sin stock', texto: 'Los productos bajo el mínimo aparecen aquí, con un acceso directo para registrar la compra.' }
+];
+
+const kit = iniciarKit({
+  id: 'pos',
+  contacto: 'https://carlosromeroportafolio.vercel.app/es/contacto?desde=demo-pos',
+  venta: '¿Quieres uno así? Hablemos',
+  recorrido: [
+    { titulo: `Bienvenido a ${S.get('config').negocio}`, texto: 'Un negocio ficticio con 3 meses de ventas. En 1 minuto te muestro lo que hace el sistema; puedes cerrar el recorrido cuando quieras.' },
+    ...PASOS_DASHBOARD, ...PASOS_VENTA, ...PASOS_CIERRE, PASO_FINAL
+  ],
+  escenarios: {
+    venta: { pasos: [...PASOS_VENTA, PASO_FINAL] },
+    'cierre-de-caja': { pasos: [...PASOS_CIERRE, PASO_FINAL] },
+    dashboard: { pasos: [...PASOS_DASHBOARD, PASO_FINAL] }
+  },
+  restablecer: () => { S.reset(); location.hash = ''; render(); },
+  simulacion: { cadaMs: [18000, 32000], tick: simularVenta }
+});
+
+// Otra cajera vende en su propia caja: el inventario y el dashboard cambian solos.
+const VISTAS_EN_VIVO = new Set(['dashboard', 'ventas', 'stock', 'kardex', 'reportes', 'productos']);
+function simularVenta() {
+  if (!usuarioActual()) return null;
+  const vendedora = S.get('usuarios').find((u) => u.usuario === 'cajero2');
+  if (!vendedora) return null;
+  const turno = turnoAbierto(vendedora.id) || abrirTurno(vendedora, Number(S.get('config').fondoCaja) || 0);
+  const candidatos = S.get('productos').filter((p) => p.activo && p.stock >= 2);
+  if (!candidatos.length) return null;
+  const elegidos = [...candidatos].sort(() => Math.random() - 0.5).slice(0, 1 + Math.floor(Math.random() * 2));
+  const lineas = elegidos.map((p) => ({ productoId: p.id, nombre: p.nombre, cant: Math.min(p.stock, 1 + Math.floor(Math.random() * 3)), descPct: 0 }));
+  const conPrecio = lineas.map((l) => { const p = elegidos.find((x) => x.id === l.productoId); return { ...l, precio: p.precio, grava: p.grava }; });
+  const { total } = calcularTotales(conPrecio, 0);
+  const antes = new Map(elegidos.map((p) => [p.id, p.stock]));
+  const venta = registrarVenta({ lineas: conPrecio, descGlobalPct: 0, metodo: 'efectivo', pagos: { efectivo: total }, recibido: Math.ceil(total), usuario: vendedora, turnoId: turno.id });
+
+  const ruta = location.hash.replace(/^#\/?/, '').split('?')[0];
+  if (VISTAS_EN_VIVO.has(ruta) && !document.querySelector('dialog[open]')) render();
+
+  const bajo = S.get('productos').find((p) => antes.has(p.id) && antes.get(p.id) > p.minimo && p.stock <= p.minimo);
+  if (bajo) {
+    setTimeout(() => kit.avisar(`Stock bajo: ${bajo.nombre} (quedan ${bajo.stock})`, {
+      tipo: 'warn',
+      accion: usuarioActual()?.rol === 'admin' ? { texto: 'Ver', ir: () => navegar('dashboard') } : null
+    }), 1200);
+  }
+  const resumen = venta.lineas.map((l) => `${l.cant} × ${l.nombre}`).join(', ');
+  return { mensaje: `${vendedora.nombre} (caja 2) vendió ${resumen}: ${money(venta.total)}` };
+}
