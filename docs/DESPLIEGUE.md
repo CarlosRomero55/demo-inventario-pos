@@ -1,7 +1,7 @@
 # Despliegue del servidor (fase 1)
 
 La pantalla sigue en Vercel. El servidor (carpeta `servidor/`) va a Render y la base a Neon.
-Vercel reenvía `/api/*` a `https://demo-inventario-pos-api.onrender.com` (ver `vercel.json`).
+Vercel reenvía `/api/*` a `https://demo-inventario-pos.onrender.com` (ver `vercel.json`).
 
 > **Regla:** la cadena de conexión y las llaves se pegan **solo** en los paneles de Neon y Render.
 > Nunca en el chat, nunca en el repositorio.
@@ -26,8 +26,8 @@ La pantalla nueva necesita el servidor. Por eso todo se prueba primero en la ram
 ## 2. Servicio en Render
 
 1. **New → Web Service →** repositorio `demo-inventario-pos`.
-2. Nombre: **`demo-inventario-pos-api`** (exacto: Vercel apunta a ese nombre).
-   Si Render lo da por ocupado, avisa para cambiar la dirección en `vercel.json`.
+2. Nombre: **`demo-inventario-pos`** (dirección `https://demo-inventario-pos.onrender.com`, a la que apunta
+   `vercel.json`). Si cambia, hay que actualizar la reescritura en `vercel.json`.
 3. Rama: `fase-1` (luego `main`). **Root Directory:** `servidor`. Región: Virginia. Plan: Free.
 4. Build command: `pip install -r requirements.txt`
 5. Start command:
@@ -47,8 +47,8 @@ Al arrancar, el servidor aplica las migraciones: crea las tablas, el rol `pos_ap
 
 ## 3. Comprobar
 
-- `https://demo-inventario-pos-api.onrender.com/api/salud` → `{"ok":true}`
-- `https://demo-inventario-pos-api.onrender.com/api/salud/db` → `{"ok":true,"tiendasBorradas":0}`
+- `https://demo-inventario-pos.onrender.com/api/salud` → `{"ok":true}`
+- `https://demo-inventario-pos.onrender.com/api/salud/db` → `{"ok":true,"tiendasBorradas":0}`
 - La vista previa de Vercel de la rama `fase-1`: entrar como cajero, vender, cerrar turno; entrar como
   supervisor y anular.
 

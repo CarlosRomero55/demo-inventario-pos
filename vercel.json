@@ -30,7 +30,7 @@
   "rewrites": [
     {
       "source": "/api/:ruta*",
-      "destination": "https://demo-inventario-pos-api.onrender.com/api/:ruta*"
+      "destination": "https://demo-inventario-pos.onrender.com/api/:ruta*"
     }
   ]
 }

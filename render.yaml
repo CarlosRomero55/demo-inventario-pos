@@ -2,7 +2,7 @@
 # Guía: docs/DESPLIEGUE.md. La pantalla sigue en Vercel y llega aquí por la reescritura /api/*.
 services:
   - type: web
-    name: demo-inventario-pos-api
+    name: demo-inventario-pos
     runtime: python
     plan: free
     region: virginia          # cerca de Neon en AWS us-east-1
