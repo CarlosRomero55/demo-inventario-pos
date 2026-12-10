@@ -1,6 +1,7 @@
 import * as S from '../store.js';
 import { h, limpiar, money, num, encabezado, boton, campo, modal, aviso, parseNumero, decimalesUnidad, round2, tarjeta, marcarError, limpiarErrores } from '../ui.js';
-import { calcularTotales, registrarVenta, precioConIva, netoLinea, ivaPct } from '../domain.js';
+import { calcularTotales, registrarVenta, precioConIva, netoLinea, ivaPct, clientePorId } from '../domain.js';
+import { elegirCliente, etiquetaIdentificacion } from './clientes.js';
 import { normalizar } from './productos.js';
 import { ticketVenta, imprimirTicket } from './ticket.js';
 import { abrirEscaner, verEtiquetas } from './escaner.js';
@@ -11,10 +12,11 @@ export default function pos(main, ctx) {
   const turno = ctx.turno();
   if (!turno) { pantallaAbrirTurno(main, ctx); return; }
 
-  const limite = ctx.esAdmin ? 100 : Number(cfg.descMaxCajero) || 0;
+  const limite = ctx.esGerencia ? 100 : Number(cfg.descMaxCajero) || 0;
   const carrito = [];
   let descGlobal = 0;
   let ultimaVenta = null;
+  let clienteId = null;
 
   // ---------- Búsqueda ----------
   const buscar = h('input', { type: 'search', id: 'pos-buscar', placeholder: 'Escanea o escribe nombre, SKU o código y presiona Enter', autocomplete: 'off', 'aria-describedby': 'pos-ayuda' });
@@ -78,7 +80,7 @@ export default function pos(main, ctx) {
   }
 
   // Proforma: cotización en PDF o por WhatsApp sin registrar la venta.
-  const btnProforma = boton('Proforma (PDF / WhatsApp)', () => abrirProforma(carrito, descGlobal), { variante: 'ghost', class: 'btn btn-ghost btn-block mt' });
+  const btnProforma = boton('Proforma (PDF / WhatsApp)', () => abrirProforma(carrito, descGlobal, clientePorId(clienteId)?.nombre), { variante: 'ghost', class: 'btn btn-ghost btn-block mt' });
 
   const lineasEl = h('ul', { class: 'cart-lines', 'aria-label': 'Productos en la venta' });
   const totalesEl = h('dl', { class: 'totals' });
@@ -90,6 +92,20 @@ export default function pos(main, ctx) {
     descGlobal = v; pintarTotales();
   });
   const btnCobrar = boton('Cobrar', () => cobrar(), { class: 'btn btn-primary btn-lg btn-block' });
+
+  // Cliente de la venta: consumidor final o uno registrado (lo necesitará la factura).
+  const clienteEl = h('div', { class: 'pos-cliente' });
+  function pintarCliente() {
+    const c = clientePorId(clienteId);
+    limpiar(clienteEl);
+    clienteEl.append(
+      h('div', {}, h('span', { class: 'muted small' }, 'Cliente'),
+        h('strong', { class: 'pos-cliente-nombre' }, c ? c.nombre : 'Consumidor final'),
+        c ? h('span', { class: 'muted small' }, etiquetaIdentificacion(c)) : null),
+      h('div', { class: 'actions' },
+        c ? boton('Quitar', () => { clienteId = null; pintarCliente(); }, { variante: 'ghost', class: 'btn btn-ghost btn-sm', 'aria-label': 'Volver a consumidor final' }) : null,
+        boton(c ? 'Cambiar' : 'Elegir cliente', () => elegirCliente((id) => { clienteId = id; pintarCliente(); }), { variante: 'ghost', class: 'btn btn-ghost btn-sm' })));
+  }
 
   function pintarCarrito() {
     limpiar(lineasEl);
@@ -217,27 +233,33 @@ export default function pos(main, ctx) {
     form.addEventListener('input', calcular);
     pintarPago();
 
-    form.addEventListener('submit', (e) => {
+    let enviando = false;
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (enviando) return;
       limpiarErrores(form);
       const x = montos();
       if ([x.tarjeta, x.transferencia, x.efectivo].some((n) => !Number.isFinite(n))) { marcarError(form, 'tarjeta', 'Revisa los montos (números ≥ 0, 2 decimales).'); return; }
       if (x.efectivo < 0) { marcarError(form, 'tarjeta', 'Tarjeta + transferencia superan el total.'); return; }
       if (x.efectivo > 0 && (!Number.isFinite(x.recibido) || x.recibido + 0.005 < x.efectivo)) { marcarError(form, 'recibido', `Debe recibir al menos ${money(x.efectivo)}.`); return; }
+      enviando = true;
+      const confirmarBtn = m.dlg.querySelector('.btn-ok');
+      if (confirmarBtn) { confirmarBtn.disabled = true; confirmarBtn.textContent = 'Registrando…'; }
       try {
-        const venta = registrarVenta({
+        const venta = await registrarVenta({
           lineas: carrito, descGlobalPct: descGlobal, metodo,
           pagos: { efectivo: x.efectivo, tarjeta: x.tarjeta, transferencia: x.transferencia },
-          recibido: x.recibido, usuario: ctx.usuario, turnoId: turno.id
+          recibido: x.recibido, clienteId
         });
         m.cerrar();
         ultimaVenta = venta;
-        carrito.length = 0; descGlobal = 0; inDescGlobal.value = '0';
-        pintarCarrito(); pintarResultados();
+        carrito.length = 0; descGlobal = 0; inDescGlobal.value = '0'; clienteId = null;
+        pintarCarrito(); pintarResultados(); pintarCliente();
         mostrarTicket(venta);
       } catch (er) {
         aviso(er.message, 'error');
-      }
+        if (confirmarBtn) { confirmarBtn.disabled = false; confirmarBtn.textContent = 'Confirmar venta'; }
+      } finally { enviando = false; }
     });
   }
 
@@ -265,7 +287,8 @@ export default function pos(main, ctx) {
       h('h2', { class: 'card-title' }, 'Venta actual'),
       lineasEl,
       h('div', { class: 'desc-global' }, h('label', { for: 'pos-desc-global' }, 'Descuento global %'), inDescGlobal,
-        h('p', { class: 'field-help', id: 'pos-desc-help' }, ctx.esAdmin ? 'Sin límite para administrador.' : `Máximo ${limite} % para cajero.`)),
+        h('p', { class: 'field-help', id: 'pos-desc-help' }, ctx.esGerencia ? 'Sin límite para tu rol.' : `Máximo ${limite} % para cajero.`)),
+      clienteEl,
       totalesEl,
       btnCobrar,
       btnProforma,
@@ -273,6 +296,7 @@ export default function pos(main, ctx) {
 
   pintarResultados();
   pintarCarrito();
+  pintarCliente();
   buscar.focus();
 }
 
@@ -282,11 +306,11 @@ function pantallaAbrirTurno(main, ctx) {
     h('p', {}, 'Para vender necesitas un turno de caja abierto.'),
     campo({ label: 'Fondo inicial en efectivo (USD)', name: 'fondo', value: String(cfg.fondoCaja ?? 0), required: true, attrs: { inputmode: 'decimal' } }),
     boton('Abrir turno', null, { type: 'submit', class: 'btn btn-primary mt' }));
-  form.addEventListener('submit', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = parseNumero(form.elements.fondo.value);
     if (!Number.isFinite(v)) { marcarError(form, 'fondo', 'Monto inválido.'); return; }
-    ctx.abrirTurno(v);
+    try { await ctx.abrirTurno(v); } catch (er) { marcarError(form, 'fondo', er.message); return; }
     aviso('Turno abierto.');
     ctx.refrescar();
   });

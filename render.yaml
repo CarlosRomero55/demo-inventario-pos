@@ -1,0 +1,32 @@
+# Servidor de la demo del POS en Render (plan gratuito) con la base en Neon.
+# Guía: docs/DESPLIEGUE.md. La pantalla sigue en Vercel y llega aquí por la reescritura /api/*.
+services:
+  - type: web
+    name: demo-inventario-pos-api
+    runtime: python
+    plan: free
+    region: virginia          # cerca de Neon en AWS us-east-1
+    branch: main
+    rootDir: servidor
+    buildCommand: pip install -r requirements.txt
+    # Sin consola en el plan gratuito: las migraciones se aplican al arrancar.
+    startCommand: >-
+      alembic upgrade head &&
+      uvicorn app.main:create_app --factory --host 0.0.0.0 --port $PORT
+      --proxy-headers --forwarded-allow-ips="*"
+    healthCheckPath: /api/salud
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: APP_ENV
+        value: production
+      - key: DEMO_MODE
+        value: "true"
+      # Cadena de conexión de Neon: se pega en el panel de Render, nunca en el repositorio ni en el chat.
+      - key: DATABASE_URL
+        sync: false
+      # Llave para cifrar las identificaciones de clientes. Render genera un valor aleatorio; no cambiarlo
+      # después (los clientes ya guardados no se podrían descifrar).
+      - key: CLAVE_DATOS
+        generateValue: true

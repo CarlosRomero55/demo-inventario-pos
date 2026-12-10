@@ -1,6 +1,6 @@
 import * as S from '../store.js';
 import { h, limpiar, money, num, tabla, encabezado, boton, badge, modal, aviso, confirmar, fechaHora, claveDia, desdeClave } from '../ui.js';
-import { anularVenta, nombreUsuario } from '../domain.js';
+import { anularVenta, nombreUsuario, nombreCliente } from '../domain.js';
 import { ticketVenta, imprimirTicket } from './ticket.js';
 
 const METODO = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia', mixto: 'Mixto' };
@@ -16,7 +16,7 @@ export default function ventas(main, ctx) {
   for (const [el, k] of [[inDesde, 'desde'], [inHasta, 'hasta'], [selEstado, 'estado'], [inQ, 'q']]) el.addEventListener('input', () => { estado[k] = el.value; pintar(); });
 
   const lista = h('div');
-  main.append(encabezado('Historial de ventas', 'Consulta, reimpresión y anulación (solo administrador, con motivo).'),
+  main.append(encabezado('Historial de ventas', 'Consulta, reimpresión y anulación (supervisor o administrador, con motivo).'),
     h('div', { class: 'toolbar' },
       h('div', { class: 'field' }, h('label', { for: 'v-desde' }, 'Desde'), inDesde),
       h('div', { class: 'field' }, h('label', { for: 'v-hasta' }, 'Hasta'), inHasta),
@@ -39,6 +39,7 @@ export default function ventas(main, ctx) {
       { label: 'N.º', render: (v) => h('code', {}, v.numero) },
       { label: 'Fecha', render: (v) => fechaHora(v.fecha) },
       { label: 'Cajero', render: (v) => nombreUsuario(v.usuarioId) },
+      { label: 'Cliente', render: (v) => nombreCliente(v.clienteId) },
       { label: 'Ítems', class: 'num', render: (v) => num(v.lineas.length) },
       { label: 'Pago', render: (v) => METODO[v.metodo] || v.metodo },
       { label: 'Total', class: 'num', render: (v) => money(v.total) },
@@ -46,7 +47,7 @@ export default function ventas(main, ctx) {
       {
         label: 'Acciones', render: (v) => h('div', { class: 'actions' },
           boton('Ver', () => ver(v), { variante: 'ghost', class: 'btn btn-ghost btn-sm', 'aria-label': `Ver venta ${v.numero}` }),
-          ctx.esAdmin && v.estado === 'emitida' ? boton('Anular', () => anular(v), { variante: 'ghost', class: 'btn btn-ghost btn-sm', 'aria-label': `Anular venta ${v.numero}` }) : null)
+          ctx.esGerencia && v.estado === 'emitida' ? boton('Anular', () => anular(v), { variante: 'ghost', class: 'btn btn-ghost btn-sm', 'aria-label': `Anular venta ${v.numero}` }) : null)
       }
     ], filas.slice(0, 300), { caption: 'Historial de ventas' }));
   }
@@ -68,7 +69,7 @@ export default function ventas(main, ctx) {
       textoOk: 'Anular venta', pedirMotivo: true, etiquetaMotivo: 'Motivo de la anulación'
     });
     if (!motivo) return;
-    try { anularVenta(v.id, motivo, ctx.usuario); aviso(`Venta ${v.numero} anulada.`); pintar(); } catch (e) { aviso(e.message, 'error'); }
+    try { await anularVenta(v.id, motivo); aviso(`Venta ${v.numero} anulada.`); pintar(); } catch (e) { aviso(e.message, 'error'); }
   }
 
   pintar();

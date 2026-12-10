@@ -48,7 +48,7 @@ export default function cierre(main, ctx) {
       if (d !== 0 && obs.length < 5) { marcarError(form, 'obs', 'Explica la diferencia (mínimo 5 caracteres).'); return; }
       const ok = await confirmar({ titulo: 'Cerrar turno', mensaje: `Se cerrará el turno #${turno.id} con ${d === 0 ? 'caja cuadrada' : `${d > 0 ? 'sobrante' : 'faltante'} de ${money(Math.abs(d))}`}.`, textoOk: 'Cerrar turno', variante: 'primary' });
       if (!ok) return;
-      cerrarTurno(turno.id, c, obs, ctx.usuario);
+      try { await cerrarTurno(turno.id, c, obs); } catch (er) { aviso(er.message, 'error'); return; }
       aviso('Turno cerrado.');
       ctx.refrescar();
     });
@@ -59,9 +59,9 @@ export default function cierre(main, ctx) {
   }
 
   const historial = S.get('turnos')
-    .filter((t) => t.estado === 'cerrado' && (ctx.esAdmin || t.usuarioId === ctx.usuario.id))
+    .filter((t) => t.estado === 'cerrado' && (ctx.esGerencia || t.usuarioId === ctx.usuario.id))
     .sort((a, b) => b.id - a.id);
-  const cajaHist = tarjeta(ctx.esAdmin ? 'Turnos cerrados (todos los cajeros)' : 'Mis turnos cerrados');
+  const cajaHist = tarjeta(ctx.esGerencia ? 'Turnos cerrados (todos los cajeros)' : 'Mis turnos cerrados');
   cajaHist.append(tabla([
     { label: 'Turno', render: (t) => `#${t.id}` },
     { label: 'Cajero', render: (t) => nombreUsuario(t.usuarioId) },

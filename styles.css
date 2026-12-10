@@ -422,3 +422,15 @@ dialog.modal.modal-escaner { width: min(30rem, calc(100vw - 1.5rem)); }
 .preg-a { font-size: 1rem; line-height: 1.5; }
 @keyframes preg-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .preg-p { animation: none; } }
+
+/* ---------- Clientes (fase 1 con servidor) ---------- */
+.pos-cliente { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .65rem .8rem; margin: .75rem 0; border: 1px dashed var(--line); border-radius: 10px; background: var(--surface-2); }
+.pos-cliente > div:first-child { display: grid; gap: .1rem; min-width: 0; }
+.pos-cliente-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cliente-lista { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; gap: .4rem; max-height: 50vh; overflow: auto; }
+.cliente-item { width: 100%; display: grid; gap: .1rem; text-align: left; padding: .6rem .75rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); cursor: pointer; font: inherit; color: inherit; }
+.cliente-item:hover, .cliente-item:focus-visible { border-color: var(--accent); }
+.cargando { text-align: center; }
+.cargando .brand { justify-content: center; }
+.cargando-texto { font-size: 1.15rem; font-weight: 600; margin: 1.25rem 0 .5rem; }
+.pos-cliente .actions { display: flex; flex-wrap: nowrap; gap: .4rem; flex-shrink: 0; }

@@ -35,15 +35,15 @@ solo en el `localStorage` del navegador de cada visitante; no hay servidor.
 | # | Hallazgo | Impacto | Estado |
 |---|---|---|---|
 | H1 | `vercel.json` bloqueaba la cámara (`camera=()`) y el WebAssembly en la CSP: **el escáner no funcionaba en el sitio publicado** | Alto | ✅ Corregido el 8/12 (reproducido y verificado con las cabeceras de producción) |
-| H2 | Los roles y los topes de descuento solo existen en la interfaz: cualquiera puede editar el `localStorage` | Alto para un sistema real | Fase 1 |
-| H3 | Contraseñas de demo guardadas en texto plano en el navegador | Alto para un sistema real | Fase 1 |
-| H4 | No hay clientes: la factura necesita RUC, cédula o «consumidor final», y el fiado necesita cuentas por cliente | Bloquea las fases 2 y 5 | Fase 1 |
+| H2 | Los roles y los topes de descuento solo existen en la interfaz: cualquiera puede editar el `localStorage` | Alto para un sistema real | ✅ Fase 1: se validan en el servidor |
+| H3 | Contraseñas de demo guardadas en texto plano en el navegador | Alto para un sistema real | ✅ Fase 1: argon2 en el servidor |
+| H4 | No hay clientes: la factura necesita RUC, cédula o «consumidor final», y el fiado necesita cuentas por cliente | Bloquea las fases 2 y 5 | ✅ Fase 1: módulo Clientes y cliente en la venta |
 | H5 | No hay facturación: solo ticket y proforma | Medio | Fase 2 |
 | H6 | Anulaciones, descuentos y apertura del cajón no piden aprobación de un supervisor ni quedan en una bitácora inalterable | Alto (robo hormiga) | Fase 3 |
-| H7 | Solo hay dos roles (admin y cajero); falta **supervisor** | Medio | Fases 1 y 3 |
+| H7 | Solo hay dos roles (admin y cajero); falta **supervisor** | Medio | ✅ Fase 1 (rol); fase 3 (aprobación con huella) |
 | H8 | No hay crédito (fiado) | Medio | Fase 5 |
-| H9 | No hay pruebas automáticas ni CI en este repositorio | Medio | Fase 1 |
-| H10 | El README no menciona escáner, proforma, pedido sugerido ni «Pregúntale» | Bajo | Al cerrar la fase 1 |
+| H9 | No hay pruebas automáticas ni CI en este repositorio | Medio | ✅ Fase 1: 28 pruebas en PostgreSQL + CI |
+| H10 | El README no menciona escáner, proforma, pedido sugerido ni «Pregúntale» | Bajo | ✅ README reescrito |
 
 ## 3. Arquitectura objetivo
 
@@ -90,6 +90,28 @@ cabeceras de producción, capturas mostradas a Carlos y su aprobación.
 - **Acepta si:** una tienda no puede ver datos de otra (prueba con dos tiendas en PostgreSQL), los totales los
   calcula el servidor, un cajero no puede saltarse el tope de descuento aunque edite la petición, y todas las
   funciones actuales siguen funcionando.
+
+**Estado (9/12/2026): construida y probada en local; falta desplegar.** Detalle de lo hecho:
+
+| Pieza | Cómo quedó |
+|---|---|
+| Servidor | `servidor/`: FastAPI + SQLAlchemy 2 + Alembic, por capas (rutas → servicios → modelos) |
+| Aislamiento | Rol `pos_app` sin `BYPASSRLS`; cada petición hace `SET LOCAL ROLE pos_app` y fija `app.tienda_id`. RLS forzado en las 11 tablas del negocio; `tiendas` con RLS no forzado (el dueño crea y borra); `sesiones` sin acceso para `pos_app` |
+| Tiendas | Se crean al primer «Entrar» con la misma semilla que la pantalla (traducción fiel de `js/seed.js`, verificada contra Node: mismas 1 160 ventas y $16 428,87 para la misma fecha). Vencen a las 24 h y se borran en cascada. Tope de 400 tiendas vivas |
+| Acceso | argon2, cookie `httpOnly` de sesión (12 h) y de tienda (24 h), `Path=/api`, límite de 8 intentos fallidos en 10 min, mismo tiempo de respuesta exista o no el usuario |
+| Reglas | Precios, IVA, totales, stock, costo promedio, números correlativos y permisos en el servidor. Los totales usan exactamente el mismo redondeo que la pantalla, así el total que ve el cajero es el que se registra |
+| Clientes | Cédula, RUC o pasaporte cifrados con AES-256-GCM; búsqueda y duplicados por HMAC; clientes de demo con identificaciones que empiezan con 99 (provincia inexistente) |
+| Pantalla | `js/api.js` + `js/store.js` (copia en memoria) + `js/domain.js` (acciones async). Mismo aspecto; se agregan el rol supervisor, el módulo Clientes, el cliente en la caja y en el ticket, y la pantalla «Despertando el servidor» |
+| Pruebas | 28 en PostgreSQL con un dueño sin superusuario (como Neon) + 15 comprobaciones en navegador real con las cabeceras de producción y la reescritura `/api` |
+
+**Decisiones tomadas en la fase 1:**
+
+- El supervisor ya existe como rol (descuentos sin tope, anulaciones, compras, ajustes, reportes). Su aprobación
+  con huella para la venta de un cajero llega en la fase 3.
+- El cajero no recibe costos, compras, kardex ni ventas de otras cajas: se filtran en el servidor, no en la pantalla.
+- Al entrar se descarga la tienda completa (~1 MB sin comprimir, ~120 KB con gzip) para que la pantalla siga siendo
+  instantánea. Si crece, se pagina en una fase posterior.
+- Se despliega primero desde la rama `fase-1` para no romper la demo publicada (ver `docs/DESPLIEGUE.md`).
 
 ### Fase 2 · Factura tipo SRI (simulada)
 - Clave de acceso de 49 dígitos con dígito verificador módulo 11, XML con la estructura de la factura
@@ -138,3 +160,4 @@ cabeceras de producción, capturas mostradas a Carlos y su aprobación.
 | Fecha | Cambio |
 |---|---|
 | 8/12/2026 | Revisión inicial y plan. H1 corregido y publicado. |
+| 9/12/2026 | Fase 1 construida y probada en local (servidor, RLS, roles, clientes, pantalla conectada). Pendiente: Neon + Render y aprobación de Carlos. |

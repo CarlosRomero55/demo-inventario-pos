@@ -1,13 +1,14 @@
 // Proforma (cotización) a partir de la venta en curso: vista previa, PDF (imprimir → Guardar como PDF)
 // y mensaje de WhatsApp listo para enviar al cliente. No descuenta stock ni registra una venta.
 import * as S from '../store.js';
-import { h, money, num, modal, boton, campo } from '../ui.js';
-import { calcularTotales, netoLinea, ivaPct } from '../domain.js';
+import { h, money, num, modal, boton, campo, aviso } from '../ui.js';
+import { calcularTotales, netoLinea, ivaPct, numeroProforma as siguienteNumero } from '../domain.js';
 
 const VALIDEZ_DIAS = 7;
 
-function numeroProforma() {
-  const n = S.nextId('proforma');
+// El número lo asigna el servidor: dos cajas nunca entregan la misma proforma.
+async function numeroProforma() {
+  const n = await siguienteNumero();
   return `PRO-${String(n).padStart(5, '0')}`;
 }
 
@@ -44,11 +45,13 @@ function textoWhatsApp({ numero, cliente, lineas, descGlobal }) {
   return `Hola${cliente ? ` ${cliente}` : ''}, te envío la proforma ${numero} de ${cfg.negocio}:\n\n${items}\n\nTotal con IVA: ${money(t.total)}\nVálida por ${VALIDEZ_DIAS} días. ¿Te la separo?`;
 }
 
-export function abrirProforma(lineas, descGlobal) {
+export async function abrirProforma(lineas, descGlobal, cliente = '') {
   const copia = lineas.map((l) => ({ ...l }));
-  const datos = { numero: numeroProforma(), cliente: '', lineas: copia, descGlobal, fecha: new Date() };
+  let numero;
+  try { numero = await numeroProforma(); } catch (e) { aviso(e.message, 'error'); return; }
+  const datos = { numero, cliente: cliente || '', lineas: copia, descGlobal, fecha: new Date() };
   const vista = h('div', { class: 'proforma-vista' }, documento(datos));
-  const inCliente = campo({ label: 'Nombre del cliente (opcional)', name: 'cliente', attrs: { maxlength: 60, autocomplete: 'off' } });
+  const inCliente = campo({ label: 'Nombre del cliente (opcional)', name: 'cliente', value: datos.cliente, attrs: { maxlength: 60, autocomplete: 'off' } });
   inCliente.querySelector('input').addEventListener('input', (e) => { datos.cliente = e.target.value.trim(); vista.replaceChildren(documento(datos)); });
   const wa = h('a', { class: 'btn btn-wa', target: '_blank', rel: 'noopener' }, 'Enviar por WhatsApp');
   const actualizarWa = () => { wa.href = `https://wa.me/?text=${encodeURIComponent(textoWhatsApp(datos))}`; };

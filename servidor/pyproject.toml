@@ -1,0 +1,13 @@
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B008"]  # Depends() en los argumentos es el patrón de FastAPI
+
+[tool.ruff.lint.per-file-ignores]
+"app/semilla.py" = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

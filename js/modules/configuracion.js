@@ -1,4 +1,6 @@
 import * as S from '../store.js';
+import { api } from '../api.js';
+import { guardarConfig } from '../domain.js';
 import { h, encabezado, boton, campo, tarjeta, aviso, confirmar, parseNumero, marcarError, limpiarErrores } from '../ui.js';
 
 export default function configuracion(main, ctx) {
@@ -15,7 +17,7 @@ export default function configuracion(main, ctx) {
     campo({ label: 'Fondo de caja sugerido (USD)', name: 'fondoCaja', value: c.fondoCaja, required: true, attrs: { inputmode: 'decimal' } }),
     h('div', { class: 'span-2' }, boton('Guardar configuración', null, { type: 'submit' })));
 
-  form.addEventListener('submit', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
     limpiarErrores(form);
     const f = form.elements;
@@ -34,26 +36,26 @@ export default function configuracion(main, ctx) {
     if (!Number.isFinite(n.descMaxCajero)) err('descMaxCajero', 'Porcentaje entre 0 y 100.');
     if (!Number.isFinite(n.fondoCaja)) err('fondoCaja', 'Monto ≥ 0 con 2 decimales.');
     if (!ok) { form.querySelector('[aria-invalid="true"]')?.focus(); return; }
-    S.set('config', { ...c, ...n });
+    try { await guardarConfig(n); } catch (er) { aviso(er.message, 'error'); return; }
     aviso('Configuración guardada.');
     ctx.refrescar();
   });
 
   const reset = tarjeta('Restablecer demo',
-    h('p', {}, 'Borra todo lo que hiciste (ventas, compras, ajustes, turnos y cambios de configuración) y vuelve a cargar los datos ficticios iniciales. Cierra la sesión.'),
+    h('p', {}, 'Borra tu tienda de prueba (ventas, compras, ajustes, clientes, turnos y configuración) y crea una nueva con los datos ficticios iniciales. Cierra la sesión.'),
     boton('Restablecer demo', async () => {
-      const r = await confirmar({ titulo: 'Restablecer demo', mensaje: '¿Seguro? Se perderán todos los cambios hechos en este navegador.', textoOk: 'Sí, restablecer' });
+      const r = await confirmar({ titulo: 'Restablecer demo', mensaje: '¿Seguro? Se perderán todos los cambios de tu tienda de prueba.', textoOk: 'Sí, restablecer' });
       if (!r) return;
-      S.reset();
-      location.hash = '';
-      ctx.refrescar();
+      try { await api('POST', '/demo/restablecer'); } catch (er) { aviso(er.message, 'error'); return; }
       aviso('Demo restablecida con datos iniciales.');
+      setTimeout(() => location.assign(location.pathname), 600);
     }, { variante: 'danger' }));
 
   const info = tarjeta('Sobre esta demo',
     h('ul', {},
-      h('li', {}, 'Los datos viven en el localStorage de tu navegador; no se envían a ningún servidor.'),
-      h('li', {}, 'Los roles son de interfaz: en producción los permisos se validan en el servidor.'),
+      h('li', {}, 'Tu tienda de prueba vive en un servidor (PostgreSQL), aislada de las de otros visitantes, y se borra sola a las 24 horas.'),
+      h('li', {}, 'Cada permiso (descuentos, anulaciones, compras, configuración) lo valida el servidor, no solo la pantalla.'),
+      h('li', {}, 'Todos los datos, incluidos los clientes, son ficticios.'),
       h('li', {}, 'El ticket es un comprobante de demostración sin validez tributaria.')));
 
   main.append(encabezado('Configuración', 'Datos del negocio y parámetros de venta.'),

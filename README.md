@@ -1,64 +1,99 @@
 # Demo Inventario + POS
 
 > **Demo en vivo:** https://demo-inventario-pos.vercel.app
-> Usuarios de prueba: `admin` / `demo123` · `cajero` / `demo123`
+> Cuentas de prueba: `admin`, `supervisor` y `cajero`, todas con la contraseña `demo123` (o el botón «Entrar como…»).
 
 ![Dashboard de la demo](capturas/dashboard.png)
 
 ![Punto de venta](capturas/pos.png)
 
-Demo funcional de inventario y punto de venta para pymes (negocio ficticio: **Ferretería El Tornillo**, Guayaquil, USD). Es HTML + CSS + JavaScript con ES modules, sin build. Los datos viven solo en el `localStorage` del navegador.
+Demo funcional de inventario y punto de venta para pymes (negocio ficticio: **Ferretería El Tornillo**, Guayaquil, USD).
 
-## Cómo probarla
+- **Pantalla:** HTML + CSS + JavaScript con ES modules, sin build, publicada en Vercel.
+- **Servidor:** FastAPI (Python) en Render con PostgreSQL en Neon. Vercel reenvía `/api/*` al servidor, así que
+  el navegador habla con un solo origen.
+- **Una tienda por visitante:** al entrar, el servidor crea tu propia ferretería con 2 meses de ventas ficticias,
+  aislada de las demás con Row-Level Security de PostgreSQL. Se borra sola a las 24 horas.
 
-1. Sírvela con cualquier servidor estático. Los ES modules no cargan con `file://`.
-   - En línea: GitHub Pages o Vercel publican la raíz de este repositorio tal cual (no hay build).
-   - En local: `npx serve .` o `python -m http.server 8000` desde la raíz del repo y abre `http://localhost:8000/`.
-2. Ingresa con una cuenta de prueba:
-   - `admin` / `demo123`: acceso total.
-   - `cajero` / `demo123`: POS, cierre de turno y consulta de stock. También existe `cajero2`.
-3. Recorrido sugerido:
-   - **POS (cajero):** escribe "teflón" y presiona Enter. Sube la cantidad hasta el stock disponible y verás que no deja pasar de ahí. Prueba un descuento de 15 % (se bloquea, el máximo es 10 %) y cobra con pago mixto.
-   - **Cierre de turno:** ingresa un efectivo contado distinto al esperado. Pide una observación y registra el faltante o sobrante.
-   - **Compras (admin):** compra brochas (stock bajo) y revisa en **Kardex** el nuevo saldo y el costo promedio ponderado.
-   - **Historial de ventas (admin):** anula una venta con motivo. El stock vuelve y la venta sale de los reportes.
-   - **Reportes:** cambia de pestaña y exporta a CSV.
-   - **Configuración → Restablecer demo** vuelve a los datos iniciales.
+El plan de mejoras por fases y el estado de cada una están en [docs/REVISION-Y-PLAN.md](docs/REVISION-Y-PLAN.md).
+
+## Qué hace
+
+| Área | Funciones |
+|---|---|
+| Caja | Búsqueda y lector de código de barras con la cámara, descuentos con tope por rol, pago mixto, vuelto, ticket de 80 mm, proforma en PDF y por WhatsApp, cliente en la venta, cierre de turno con faltante o sobrante |
+| Clientes | Cédula, RUC o pasaporte (cifrados en la base), búsqueda, registro desde la caja |
+| Inventario | Productos, categorías, proveedores, compras con costo promedio ponderado, kardex, ajustes con motivo, etiquetas de prueba |
+| Análisis | Dashboard, reportes con CSV, pedido sugerido por proveedor, «Pregúntale a tu negocio» |
+| Demo | Recorrido guiado, escenarios por enlace (`?escenario=venta`, `cierre-de-caja`, `dashboard`, `pedido`, `escaner`), otra caja que vende sola («En vivo») |
+
+## Roles
+
+| Acción | Cajero | Supervisor | Administrador |
+|---|---|---|---|
+| Vender, registrar clientes, cerrar su turno | ✓ | ✓ | ✓ |
+| Descuento por encima del tope (10 % por defecto) | — | ✓ | ✓ |
+| Anular ventas, compras, ajustes, ver costos y reportes | — | ✓ | ✓ |
+| Catálogo (productos, categorías, proveedores) y configuración | — | — | ✓ |
+
+Cada permiso se valida **en el servidor**. La pantalla solo oculta los botones.
+
+## Cómo correrla en local
+
+Necesitas Python 3.12 y PostgreSQL 16. El dueño de la base **no** debe ser superusuario (como en Neon), si no,
+PostgreSQL se salta las políticas de seguridad por fila.
+
+```bash
+cd servidor
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+export DATABASE_URL=postgresql://pos:pos_dev@localhost/pos_dev
+export CLAVE_DATOS="cualquier-texto-aleatorio-largo"
+alembic upgrade head
+uvicorn app.main:create_app --factory --port 8110
+```
+
+La pantalla necesita que `/api/*` llegue al servidor en el mismo origen (en producción lo hace Vercel). En local,
+cualquier proxy sirve; por ejemplo, Vite, Caddy o un `http.server` de Python que reenvíe `/api`.
+
+Pruebas: `pytest -q` dentro de `servidor/` (usa `TEST_DATABASE_URL`, por defecto `pos_test` en localhost).
 
 ## Estructura
 
 ```
-index.html          CSP, banner de demo, Chart.js por CDN con SRI
-styles.css          Paleta "Arena cálida", responsive, @media print para el ticket de 80 mm
-js/app.js           Router por hash (#/dashboard, #/pos, ...) y sesión con roles
-js/store.js         Persistencia en localStorage, versión de esquema, migraciones, reset
-js/seed.js          Datos ficticios deterministas (40 productos, 60 días de ventas)
-js/domain.js        Reglas de negocio: ventas, IVA, compras, kardex, turnos
-js/ui.js            Render seguro (createElement/textContent), validación, modales, CSV
-js/charts.js        Envoltura de Chart.js
-js/modules/*.js     Un archivo por módulo
-capturas/           Dashboard y POS a 1600×1000
-ficha/              Ficha del catálogo de servicios (ES/EN) en JSON
+index.html, styles.css   Pantalla (CSP estricta, paleta "Arena cálida", ticket de 80 mm con @media print)
+js/api.js                Llamadas a /api con cookie de sesión, CSRF por cabecera y espera del arranque en frío
+js/store.js              Copia en memoria de la tienda; cada acción devuelve las filas que cambiaron
+js/domain.js             Cálculos de vista previa (IVA, totales) y acciones que valida el servidor
+js/modules/*.js          Una pantalla por archivo (pos, clientes, compras, kardex, reportes…)
+js/seed.js               Generador original de datos ficticios (el servidor usa una traducción idéntica)
+servidor/app/            FastAPI: rutas → servicios → modelos
+servidor/migrations/     Alembic: esquema, rol pos_app y políticas de RLS
+servidor/tests/          Pruebas contra PostgreSQL real (aislamiento, reglas, permisos, acceso)
+render.yaml              Servicio de Render
+docs/                    Plan por fases y guía de despliegue
 ```
 
-## Seguridad en la demo
+## Seguridad
 
-- Nada se inserta con `innerHTML`: todo pasa por `createElement` y `textContent`.
-- CSP restrictiva (`script-src 'self' https://cdn.jsdelivr.net`, `style-src 'self'`, `object-src 'none'`).
-- Chart.js 4.4.1 con `integrity` (SRI) y `crossorigin`. Si el CDN falla, los gráficos muestran un aviso y los datos siguen en tabla.
-- Validación de números (≥ 0, máximo 2 decimales en precios), campos obligatorios, SKU, código de barras y RUC únicos.
-- El CSV exportado neutraliza celdas que empiezan con `=`, `+`, `-` o `@` (inyección de fórmulas).
-- Sin APIs, sin claves, sin cookies.
-- **Los roles son solo de interfaz.** Cualquiera puede editar el `localStorage`. Para eso existe la versión de producción.
+- **Aislamiento por tienda en la base:** cada petición cambia al rol `pos_app` (sin `BYPASSRLS`) y fija
+  `app.tienda_id` solo para su transacción. Las políticas `FORCE ROW LEVEL SECURITY` impiden leer o escribir filas
+  de otra tienda aunque el código olvide un filtro. Lo comprueban las pruebas.
+- **El servidor no confía en el navegador:** precios, IVA, totales, stock, costo promedio, números de venta y
+  permisos se calculan en el servidor. Si alguien edita la petición para darse 90 % de descuento, recibe un 403.
+- Contraseñas con argon2, sesión en cookie `httpOnly` + `Secure` + `SameSite=Lax`, solo la huella del token en
+  la base, límite de intentos de acceso.
+- CSRF: toda petición que cambia datos exige una cabecera que un sitio ajeno no puede enviar.
+- Identificaciones de clientes cifradas con AES-256-GCM; se buscan por HMAC, sin descifrar.
+- Entradas con límites (pydantic, campos extra rechazados), consultas parametrizadas (SQLAlchemy).
+- Pantalla sin `innerHTML`, CSP restrictiva, Chart.js con SRI, CSV protegido contra inyección de fórmulas.
+- Ningún secreto en el repositorio: la cadena de Neon y la llave de cifrado viven solo en el panel de Render.
 
-## Qué cambia en producción
+## Qué falta para un negocio real
 
 | Demo | Producción |
 |---|---|
-| `localStorage` | Next.js + PostgreSQL (Neon) con ORM y consultas parametrizadas, o colecciones de Payload |
-| Usuarios en texto plano | Autenticación real (Payload auth o Auth.js), contraseñas con argon2/bcrypt, sesiones `httpOnly` + `Secure` + `SameSite` |
-| Roles en la interfaz | Permisos (RBAC) validados **en el servidor** en cada acción |
-| Validación en el navegador | Además, validación con zod en el servidor, límite de intentos de login y HTTPS |
-| Kardex local | Bitácora de auditoría (quién vendió, anuló o ajustó) y respaldos automáticos de la base |
-| Ticket de demostración | Facturación electrónica real a través de un proveedor autorizado por el SRI |
-| Datos ficticios | Datos de clientes tratados conforme a la LOPDP de Ecuador |
+| Datos ficticios, tienda que se borra a las 24 h | Datos reales con respaldos automáticos y trato conforme a la LOPDP de Ecuador |
+| Ticket de demostración | Facturación electrónica a través de un proveedor autorizado por el SRI (fase 2: simulación) |
+| Aprobaciones en pantalla | Aprobación del supervisor con su huella y bitácora encadenada (fase 3) |
+| Requiere internet | Ventas sin conexión que se sincronizan al volver (fase 5) |

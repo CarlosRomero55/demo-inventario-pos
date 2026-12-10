@@ -1,6 +1,6 @@
 import * as S from '../store.js';
 import { h, limpiar, money, num, tabla, encabezado, boton, badge, campo, modal, aviso, marcarError, limpiarErrores, parseNumero, decimalesUnidad } from '../ui.js';
-import { nombreCategoria, etiquetaIva, ajustarInventario, stockInicial, ivaPct } from '../domain.js';
+import { nombreCategoria, etiquetaIva, ajustarInventario, guardarProducto, ivaPct } from '../domain.js';
 
 const UNIDADES = ['unidad', 'metro', 'libra', 'kg', 'galón', 'caja', 'bolsa'];
 
@@ -100,7 +100,7 @@ export default function productos(main, ctx) {
       acciones: [boton('Cancelar', () => m.cerrar(), { variante: 'ghost' }), boton('Guardar', () => form.requestSubmit())]
     });
 
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
       limpiarErrores(form);
       const f = form.elements;
@@ -135,17 +135,10 @@ export default function productos(main, ctx) {
       }
       if (!ok) { form.querySelector('[aria-invalid="true"]')?.focus(); return; }
 
-      if (esNuevo) {
-        const nuevo = { id: S.nextId('producto'), ...datos, stock: stockIni };
-        todos.push(nuevo);
-        S.set('productos', todos);
-        stockInicial(nuevo, ctx.usuario);
-        aviso(`Producto ${nuevo.nombre} creado.`);
-      } else {
-        Object.assign(prod, datos);
-        S.set('productos', todos);
-        aviso('Cambios guardados.');
-      }
+      try {
+        await guardarProducto(esNuevo ? { ...datos, stock: stockIni } : datos, esNuevo ? null : prod.id);
+      } catch (er) { marcarError(form, er.message.includes('código') ? 'codigo' : er.message.includes('SKU') ? 'sku' : 'nombre', er.message); return; }
+      aviso(esNuevo ? `Producto ${datos.nombre} creado.` : 'Cambios guardados.');
       m.cerrar();
       pintar();
     });
@@ -165,7 +158,7 @@ export function dialogoAjuste(prod, ctx, despues) {
     titulo: 'Ajuste de inventario', cuerpo: form,
     acciones: [boton('Cancelar', () => m.cerrar(), { variante: 'ghost' }), boton('Registrar ajuste', () => form.requestSubmit())]
   });
-  form.addEventListener('submit', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
     limpiarErrores(form);
     const cant = parseNumero(form.elements.cantidad.value, { dec, min: 0 });
@@ -175,7 +168,7 @@ export function dialogoAjuste(prod, ctx, despues) {
     if (motivo.length < 5) { marcarError(form, 'motivo', 'El motivo es obligatorio (mínimo 5 caracteres).'); ok = false; }
     if (!ok) return;
     try {
-      ajustarInventario({ productoId: prod.id, cantidad: form.elements.tipo.value === 'salida' ? -cant : cant, motivo, usuario: ctx.usuario });
+      await ajustarInventario({ productoId: prod.id, cantidad: form.elements.tipo.value === 'salida' ? -cant : cant, motivo });
       aviso('Ajuste registrado en el kardex.');
       m.cerrar();
       despues?.();

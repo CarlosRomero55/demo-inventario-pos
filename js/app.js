@@ -1,7 +1,9 @@
 // Arranque, sesión y router por hash (#/dashboard, #/pos, ...).
+// Los datos y los permisos viven en el servidor; aquí solo se dibuja y se llama a la API.
 import * as S from './store.js';
-import { h, limpiar, boton, campo, aviso, marcarError, limpiarErrores, money } from './ui.js';
-import { abrirTurno, turnoAbierto, registrarVenta, calcularTotales } from './domain.js';
+import { api, despertar, siPierdeSesion } from './api.js';
+import { h, limpiar, boton, campo, aviso, marcarError, limpiarErrores } from './ui.js';
+import { abrirTurno, turnoAbierto } from './domain.js';
 import { iniciarKit } from './demo-kit.js';
 
 import dashboard from './modules/dashboard.js';
@@ -17,41 +19,48 @@ import ventas from './modules/ventas.js';
 import cierre from './modules/cierre.js';
 import reportes from './modules/reportes.js';
 import configuracion from './modules/configuracion.js';
+import clientes from './modules/clientes.js';
 
 const ADMIN = ['admin'];
-const TODOS = ['admin', 'cajero'];
+const GERENCIA = ['admin', 'supervisor'];
+const TODOS = ['admin', 'supervisor', 'cajero'];
+const ROLES = { admin: 'Administrador', supervisor: 'Supervisor', cajero: 'Cajero' };
 
 const RUTAS = {
-  dashboard: { titulo: 'Dashboard', grupo: 'General', roles: ADMIN, modulo: dashboard },
+  dashboard: { titulo: 'Dashboard', grupo: 'General', roles: GERENCIA, modulo: dashboard },
   pos: { titulo: 'Punto de venta', grupo: 'Caja', roles: TODOS, modulo: pos },
   cierre: { titulo: 'Cierre de turno', grupo: 'Caja', roles: TODOS, modulo: cierre },
   stock: { titulo: 'Consulta de stock', grupo: 'Caja', roles: TODOS, modulo: stock },
-  ventas: { titulo: 'Historial de ventas', grupo: 'Caja', roles: ADMIN, modulo: ventas },
+  clientes: { titulo: 'Clientes', grupo: 'Caja', roles: TODOS, modulo: clientes },
+  ventas: { titulo: 'Historial de ventas', grupo: 'Caja', roles: GERENCIA, modulo: ventas },
   productos: { titulo: 'Productos', grupo: 'Inventario', roles: ADMIN, modulo: productos },
   categorias: { titulo: 'Categorías', grupo: 'Inventario', roles: ADMIN, modulo: categorias },
   proveedores: { titulo: 'Proveedores', grupo: 'Inventario', roles: ADMIN, modulo: proveedores },
-  compras: { titulo: 'Compras', grupo: 'Inventario', roles: ADMIN, modulo: compras },
-  kardex: { titulo: 'Kardex y ajustes', grupo: 'Inventario', roles: ADMIN, modulo: kardex },
-  pedido: { titulo: 'Pedido sugerido', grupo: 'Inventario', roles: ADMIN, modulo: pedido },
-  reportes: { titulo: 'Reportes', grupo: 'Análisis', roles: ADMIN, modulo: reportes },
+  compras: { titulo: 'Compras', grupo: 'Inventario', roles: GERENCIA, modulo: compras },
+  kardex: { titulo: 'Kardex y ajustes', grupo: 'Inventario', roles: GERENCIA, modulo: kardex },
+  pedido: { titulo: 'Pedido sugerido', grupo: 'Inventario', roles: GERENCIA, modulo: pedido },
+  reportes: { titulo: 'Reportes', grupo: 'Análisis', roles: GERENCIA, modulo: reportes },
   configuracion: { titulo: 'Configuración', grupo: 'Análisis', roles: ADMIN, modulo: configuracion }
 };
 
 const raiz = document.getElementById('app');
 let limpiarVista = null;
+let sesion = { usuario: null, cuentas: [], claveDemo: null, demo: true, tienda: null };
 
 export function usuarioActual() {
-  const ses = S.get('sesion');
-  return ses.usuarioId ? S.get('usuarios').find((u) => u.id === ses.usuarioId) || null : null;
+  if (!sesion.usuario) return null;
+  return S.get('usuarios').find((u) => u.id === sesion.usuario.id) || sesion.usuario;
 }
 
-const rutaInicio = (u) => (u.rol === 'admin' ? 'dashboard' : 'pos');
+const rutaInicio = (u) => (u.rol === 'cajero' ? 'pos' : 'dashboard');
 export const navegar = (ruta) => { location.hash = `#/${ruta}`; };
 
 function crearContexto(usuario) {
   return {
     usuario,
     esAdmin: usuario.rol === 'admin',
+    // Admin y supervisor ven todo el negocio y no tienen tope de descuento (el servidor lo vuelve a validar).
+    esGerencia: usuario.rol !== 'cajero',
     navegar,
     turno: () => turnoAbierto(usuario.id),
     abrirTurno: (fondo) => abrirTurno(usuario, fondo),
@@ -60,51 +69,83 @@ function crearContexto(usuario) {
 }
 
 // ---------- Login ----------
+const DESCRIPCION = {
+  admin: 'Acceso total: inventario, catálogo, compras, reportes y configuración.',
+  supervisor: 'Supervisa la caja: anulaciones, descuentos sin tope, compras y reportes.',
+  cajero: 'POS, clientes, cierre de turno y consulta de stock.'
+};
+
 function pantallaLogin() {
-  const cfg = S.get('config');
+  const negocio = sesion.tienda?.negocio || 'Ferretería El Tornillo';
+  const estado = h('p', { class: 'muted small', role: 'status', 'aria-live': 'polite' });
   const form = h('form', { class: 'login-form', novalidate: true },
     campo({ label: 'Usuario', name: 'usuario', required: true, attrs: { autocomplete: 'username', autocapitalize: 'none' } }),
     campo({ label: 'Contraseña', name: 'clave', type: 'password', required: true, attrs: { autocomplete: 'current-password' } }),
     boton('Ingresar', null, { type: 'submit', class: 'btn btn-primary btn-block' }));
 
-  form.addEventListener('submit', (e) => {
+  const ocupado = (si) => { raiz.querySelectorAll('.login button').forEach((b) => { b.disabled = si; }); };
+  const preparando = () => { estado.textContent = sesion.tienda ? 'Entrando…' : 'Preparando tu tienda de prueba con 2 meses de ventas…'; };
+
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
     limpiarErrores(form);
     const usuario = form.elements.usuario.value.trim().toLowerCase();
     const clave = form.elements.clave.value;
-    const u = S.get('usuarios').find((x) => x.usuario === usuario && x.clave === clave);
-    if (!u) { marcarError(form, 'clave', 'Usuario o contraseña incorrectos.'); return; }
-    iniciarSesion(u);
+    if (!usuario || !clave) { marcarError(form, usuario ? 'clave' : 'usuario', 'Campo obligatorio.'); return; }
+    ocupado(true); preparando();
+    try {
+      await entrar(await api('POST', '/entrar', { usuario, clave }));
+    } catch (er) {
+      estado.textContent = '';
+      marcarError(form, 'clave', er.message);
+    } finally { ocupado(false); }
   });
 
-  const credencial = (usuario, rol, desc) => h('li', { class: 'cred' },
-    h('div', {}, h('strong', {}, rol), h('p', { class: 'muted small' }, desc)),
-    h('div', { class: 'cred-data' }, h('code', {}, usuario), ' / ', h('code', {}, 'demo123')),
-    boton(`Entrar como ${rol.toLowerCase()}`, () => iniciarSesion(S.get('usuarios').find((x) => x.usuario === usuario)), { variante: 'ghost', class: 'btn btn-ghost btn-sm' }));
+  const unToque = async (usuario) => {
+    ocupado(true); preparando();
+    try { await entrar(await api('POST', '/demo/entrar', { usuario })); } catch (er) { estado.textContent = ''; aviso(er.message, 'error'); } finally { ocupado(false); }
+  };
+  const orden = { admin: 0, supervisor: 1, cajero: 2 };
+  const visibles = sesion.cuentas.filter((c) => c.usuario !== 'cajero2').sort((a, b) => orden[a.rol] - orden[b.rol]);
+  const credencial = (c) => h('li', { class: 'cred' },
+    h('div', {}, h('strong', {}, ROLES[c.rol]), h('p', { class: 'muted small' }, DESCRIPCION[c.rol])),
+    h('div', { class: 'cred-data' }, h('code', {}, c.usuario), ' / ', h('code', {}, sesion.claveDemo || '••••')),
+    sesion.demo ? boton(`Entrar como ${ROLES[c.rol].toLowerCase()}`, () => unToque(c.usuario), { variante: 'ghost', class: 'btn btn-ghost btn-sm' }) : null);
 
   return h('main', { class: 'login', id: 'contenido' },
     h('div', { class: 'login-card' },
-      h('div', { class: 'brand brand-lg' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }, 'ET'), h('span', {}, cfg.negocio)),
+      h('div', { class: 'brand brand-lg' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }, 'ET'), h('span', {}, negocio)),
       h('h1', {}, 'Inventario y punto de venta'),
-      h('p', { class: 'muted' }, 'Ingresa con una de las cuentas de prueba. Cada rol ve un menú distinto.'),
-      form,
-      h('ul', { class: 'cred-list', 'aria-label': 'Cuentas de prueba' },
-        credencial('admin', 'Administrador', 'Acceso total: inventario, compras, reportes y anulaciones.'),
-        credencial('cajero', 'Cajero', 'POS, cierre de turno y consulta de stock.'))));
+      h('p', { class: 'muted' }, 'Ingresa con una de las cuentas de prueba. Cada rol ve un menú distinto y el servidor valida cada permiso.'),
+      form, estado,
+      h('ul', { class: 'cred-list', 'aria-label': 'Cuentas de prueba' }, visibles.map(credencial)),
+      h('p', { class: 'muted small mt' }, 'Tu tienda de prueba es solo tuya y se borra sola a las 24 horas. Todos los datos son ficticios.')));
 }
 
-function iniciarSesion(u) {
-  if (!u) return;
-  S.set('sesion', { usuarioId: u.id, desde: new Date().toISOString() });
-  if (!turnoAbierto(u.id)) abrirTurno(u, Number(S.get('config').fondoCaja) || 0);
+async function entrar(respuesta) {
+  sesion.usuario = respuesta.usuario;
+  S.cargar(await api('GET', '/estado'));
+  sesion.tienda = { negocio: S.get('config').negocio };
+  const u = usuarioActual();
   if (location.hash === `#/${rutaInicio(u)}`) render(); else navegar(rutaInicio(u));
 }
 
-function cerrarSesion() {
-  S.set('sesion', {});
+async function cerrarSesion() {
+  try { await api('POST', '/salir'); } catch { /* aunque falle, se sale en la pantalla */ }
+  sesion.usuario = null;
+  S.vaciar();
   location.hash = '';
   render();
 }
+
+siPierdeSesion((mensaje) => {
+  if (!sesion.usuario) return;
+  sesion.usuario = null;
+  S.vaciar();
+  aviso(mensaje || 'Tu sesión terminó. Vuelve a entrar.', 'warn');
+  location.hash = '';
+  render();
+});
 
 // ---------- Layout ----------
 function layout(usuario, rutaActiva) {
@@ -124,7 +165,7 @@ function layout(usuario, rutaActiva) {
     h('div', { class: 'brand' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }, 'ET'), h('span', {}, cfg.negocio)),
     h('div', { class: 'user' },
       h('span', { class: 'user-name' }, usuario.nombre),
-      h('span', { class: `badge badge-${usuario.rol === 'admin' ? 'accent' : 'neutral'}` }, usuario.rol === 'admin' ? 'Administrador' : 'Cajero'),
+      h('span', { class: `badge badge-${usuario.rol === 'cajero' ? 'neutral' : 'accent'}` }, ROLES[usuario.rol]),
       boton('Salir', cerrarSesion, { variante: 'ghost', class: 'btn btn-ghost btn-sm' })));
 
   const main = h('main', { class: 'content', id: 'contenido', tabindex: '-1' });
@@ -134,7 +175,7 @@ function layout(usuario, rutaActiva) {
 function vistaBloqueada(main, usuario) {
   main.append(h('div', { class: 'card blocked' },
     h('h1', {}, 'Acceso restringido'),
-    h('p', {}, 'Tu rol no tiene permiso para esta sección. En la versión de producción este bloqueo también se valida en el servidor.'),
+    h('p', {}, 'Tu rol no tiene permiso para esta sección. El servidor también rechaza estas acciones aunque se intente desde fuera de la pantalla.'),
     boton('Ir a mi inicio', () => navegar(rutaInicio(usuario)))));
 }
 
@@ -169,19 +210,39 @@ function render() {
 }
 
 // ---------- Inicio ----------
-S.init();
-if (!S.esPersistente()) aviso('Tu navegador no permite guardar datos: la demo funcionará solo mientras la pestaña esté abierta.', 'warn');
-window.addEventListener('hashchange', render);
-render();
+function pantallaCarga(texto, detalle) {
+  limpiar(raiz);
+  raiz.append(h('main', { class: 'login', id: 'contenido' },
+    h('div', { class: 'login-card cargando', role: 'status', 'aria-live': 'polite' },
+      h('div', { class: 'brand brand-lg' }, h('span', { class: 'brand-mark', 'aria-hidden': 'true' }, 'ET'), h('span', {}, 'Ferretería El Tornillo')),
+      h('p', { class: 'cargando-texto' }, texto),
+      detalle ? h('p', { class: 'muted small' }, detalle) : null)));
+}
+
+async function iniciar() {
+  pantallaCarga('Conectando…');
+  try {
+    sesion = await despertar(() => pantallaCarga('Despertando el servidor…', 'La demo usa un servidor gratuito que se duerme cuando nadie lo usa. Puede tardar hasta un minuto la primera vez.'));
+    if (sesion.usuario) S.cargar(await api('GET', '/estado'));
+  } catch (e) {
+    pantallaCarga('No se pudo abrir la demo.', e.message);
+    return;
+  }
+  window.addEventListener('hashchange', render);
+  render();
+  marcarLista();
+}
 
 // ---------- Kit de demo: recorrido, escenarios y simulación en vivo ----------
-function entrarComo(usuario, ruta) {
-  const u = S.get('usuarios').find((x) => x.usuario === usuario);
+async function entrarComo(usuario, ruta) {
   const actual = usuarioActual();
-  if (!actual || actual.id !== u.id) {
-    S.set('sesion', { usuarioId: u.id, desde: new Date().toISOString() });
-    if (!turnoAbierto(u.id)) abrirTurno(u, Number(S.get('config').fondoCaja) || 0);
+  if (!actual || actual.usuario !== usuario) {
+    if (actual) await api('POST', '/salir');
+    sesion.usuario = (await api('POST', '/demo/entrar', { usuario })).usuario;
+    S.cargar(await api('GET', '/estado'));
   }
+  const u = usuarioActual();
+  if (!turnoAbierto(u.id)) await abrirTurno(u, Number(S.get('config').fondoCaja) || 0);
   if (location.hash === `#/${ruta}`) render(); else navegar(ruta);
 }
 
@@ -210,12 +271,17 @@ const PASOS_PEDIDO = [
   { preparar: () => entrarComo('admin', 'pedido'), selector: '.pedido-prov', titulo: 'El pedido se arma solo', texto: 'Según lo que vendes cada día, el sistema calcula cuánto pedir a cada proveedor y deja el mensaje de WhatsApp listo para enviar.' }
 ];
 
+let marcarLista;
+const appLista = new Promise((ok) => { marcarLista = ok; });
+
 const kit = iniciarKit({
   id: 'pos',
+  nota: 'tu tienda de prueba, solo para ti',
+  listo: appLista,
   contacto: 'https://carlosromeroportafolio.vercel.app/es/contacto?desde=demo-pos',
   venta: '¿Quieres uno así? Hablemos',
   recorrido: [
-    { titulo: `Bienvenido a ${S.get('config').negocio}`, texto: 'Un negocio ficticio con 3 meses de ventas. En 1 minuto te muestro lo que hace el sistema; puedes cerrar el recorrido cuando quieras.' },
+    { titulo: 'Bienvenido a Ferretería El Tornillo', texto: 'Un negocio ficticio con 2 meses de ventas, solo para ti. En 1 minuto te muestro lo que hace el sistema; puedes cerrar el recorrido cuando quieras.' },
     ...PASOS_DASHBOARD, ...PASOS_PEDIDO, ...PASOS_VENTA, ...PASOS_CIERRE, PASO_FINAL
   ],
   escenarios: {
@@ -225,25 +291,21 @@ const kit = iniciarKit({
     pedido: { pasos: [...PASOS_PEDIDO, PASO_FINAL] },
     escaner: { pasos: [...PASOS_VENTA, PASO_FINAL] }
   },
-  restablecer: () => { S.reset(); location.hash = ''; render(); },
+  restablecer: async () => {
+    try { await api('POST', '/demo/restablecer'); } catch (e) { aviso(e.message, 'error'); return; }
+    sesion.usuario = null; sesion.tienda = null; S.vaciar(); location.hash = ''; render();
+  },
   simulacion: { cadaMs: [18000, 32000], tick: simularVenta }
 });
 
-// Otra cajera vende en su propia caja: el inventario y el dashboard cambian solos.
+// Otra cajera vende en su propia caja (en el servidor): el inventario y el dashboard cambian solos.
 const VISTAS_EN_VIVO = new Set(['dashboard', 'ventas', 'stock', 'kardex', 'reportes', 'productos']);
-function simularVenta() {
-  if (!usuarioActual()) return null;
-  const vendedora = S.get('usuarios').find((u) => u.usuario === 'cajero2');
-  if (!vendedora) return null;
-  const turno = turnoAbierto(vendedora.id) || abrirTurno(vendedora, Number(S.get('config').fondoCaja) || 0);
-  const candidatos = S.get('productos').filter((p) => p.activo && p.stock >= 2);
-  if (!candidatos.length) return null;
-  const elegidos = [...candidatos].sort(() => Math.random() - 0.5).slice(0, 1 + Math.floor(Math.random() * 2));
-  const lineas = elegidos.map((p) => ({ productoId: p.id, nombre: p.nombre, cant: Math.min(p.stock, 1 + Math.floor(Math.random() * 3)), descPct: 0 }));
-  const conPrecio = lineas.map((l) => { const p = elegidos.find((x) => x.id === l.productoId); return { ...l, precio: p.precio, grava: p.grava }; });
-  const { total } = calcularTotales(conPrecio, 0);
-  const antes = new Map(elegidos.map((p) => [p.id, p.stock]));
-  const venta = registrarVenta({ lineas: conPrecio, descGlobalPct: 0, metodo: 'efectivo', pagos: { efectivo: total }, recibido: Math.ceil(total), usuario: vendedora, turnoId: turno.id });
+async function simularVenta() {
+  if (!usuarioActual() || document.hidden) return null;
+  const antes = new Map(S.get('productos').map((p) => [p.id, p.stock]));
+  let r;
+  try { r = S.aplicar(await api('POST', '/demo/simular-venta')); } catch { return null; }
+  if (!r?.mensaje) return null;
 
   const ruta = location.hash.replace(/^#\/?/, '').split('?')[0];
   if (VISTAS_EN_VIVO.has(ruta) && !document.querySelector('dialog[open]')) {
@@ -255,13 +317,14 @@ function simularVenta() {
     });
   }
 
-  const bajo = S.get('productos').find((p) => antes.has(p.id) && antes.get(p.id) > p.minimo && p.stock <= p.minimo);
+  const bajo = (r.cambios.productos || []).find((p) => antes.get(p.id) > p.minimo && p.stock <= p.minimo);
   if (bajo) {
     setTimeout(() => kit.avisar(`Stock bajo: ${bajo.nombre} (quedan ${bajo.stock})`, {
       tipo: 'warn',
-      accion: usuarioActual()?.rol === 'admin' ? { texto: 'Ver', ir: () => navegar('dashboard') } : null
+      accion: usuarioActual()?.rol !== 'cajero' ? { texto: 'Ver', ir: () => navegar('dashboard') } : null
     }), 1200);
   }
-  const resumen = venta.lineas.map((l) => `${l.cant} × ${l.nombre}`).join(', ');
-  return { mensaje: `${vendedora.nombre} (caja 2) vendió ${resumen}: ${money(venta.total)}` };
+  return { mensaje: r.mensaje };
 }
+
+iniciar();

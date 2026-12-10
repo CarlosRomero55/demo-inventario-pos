@@ -1,5 +1,6 @@
 // CRUD genérico para catálogos simples (categorías, proveedores).
 import * as S from '../store.js';
+import { guardarEn, borrarDe } from '../domain.js';
 import { h, limpiar, tabla, encabezado, boton, campo, modal, aviso, marcarError, limpiarErrores, confirmar } from '../ui.js';
 
 /**
@@ -31,7 +32,7 @@ export function crudSimple(main, cfg) {
       titulo: item ? `Editar ${item.nombre}` : `Nueva ${cfg.singular}`.replace('Nueva proveedor', 'Nuevo proveedor'), cuerpo: form, ancho: 'ancho',
       acciones: [boton('Cancelar', () => m.cerrar(), { variante: 'ghost' }), boton('Guardar', () => form.requestSubmit())]
     });
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
       limpiarErrores(form);
       const todos = S.get(cfg.coleccion);
@@ -46,9 +47,7 @@ export function crudSimple(main, cfg) {
         if (msg) { marcarError(form, c.name, msg); ok = false; }
       }
       if (!ok) { form.querySelector('[aria-invalid="true"]')?.focus(); return; }
-      if (item) Object.assign(item, datos);
-      else todos.push({ id: S.nextId(cfg.contador), ...datos });
-      S.set(cfg.coleccion, todos);
+      try { await guardarEn(cfg.coleccion, datos, item?.id); } catch (er) { marcarError(form, cfg.campos[0].name, er.message); return; }
       aviso('Guardado.');
       m.cerrar();
       pintar();
@@ -60,7 +59,7 @@ export function crudSimple(main, cfg) {
     if (uso) { aviso(`No se puede eliminar: ${uso}`, 'error'); return; }
     const r = await confirmar({ titulo: 'Eliminar', mensaje: `¿Eliminar "${item.nombre}"? Esta acción no se puede deshacer.`, textoOk: 'Eliminar' });
     if (!r) return;
-    S.set(cfg.coleccion, S.get(cfg.coleccion).filter((x) => x.id !== item.id));
+    try { await borrarDe(cfg.coleccion, item.id); } catch (er) { aviso(er.message, 'error'); return; }
     aviso('Eliminado.');
     pintar();
   }

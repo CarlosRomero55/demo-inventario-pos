@@ -1,12 +1,14 @@
 // Ticket de 80 mm: vista previa en pantalla e impresión con @media print.
 import * as S from '../store.js';
 import { h, limpiar, money, num, fechaHora } from '../ui.js';
-import { nombreUsuario, netoLinea } from '../domain.js';
+import { nombreUsuario, netoLinea, clientePorId } from '../domain.js';
+import { etiquetaIdentificacion } from './clientes.js';
 
 export function ticketVenta(v) {
   const cfg = S.get('config');
   const fila = (a, b, clase = '') => h('div', { class: `row ${clase}` }, h('span', {}, a), h('span', {}, b));
   const tasa = v.sub15 > 0 ? Math.round(v.iva / v.sub15 * 100) : cfg.iva;
+  const cliente = clientePorId(v.clienteId);
   return h('div', { class: 'ticket' },
     h('div', { class: 'c b' }, cfg.negocio),
     h('div', { class: 'c' }, `RUC ${cfg.ruc}`),
@@ -16,6 +18,8 @@ export function ticketVenta(v) {
     h('div', { class: 'c b' }, 'COMPROBANTE DE VENTA — DEMO'),
     h('div', { class: 'c' }, 'Sin validez tributaria'),
     fila('N.º', v.numero), fila('Fecha', fechaHora(v.fecha)), fila('Cajero', nombreUsuario(v.usuarioId)),
+    fila('Cliente', cliente ? cliente.nombre : 'Consumidor final'),
+    cliente ? fila(etiquetaIdentificacion(cliente).split(' ')[0], cliente.identificacion) : null,
     v.estado === 'anulada' ? h('div', { class: 'c b' }, '*** VENTA ANULADA ***') : null,
     h('hr'),
     h('table', {},

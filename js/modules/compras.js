@@ -103,7 +103,7 @@ export default function compras(main, ctx) {
     }
     pintarLineas();
 
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
       limpiarErrores(form);
       const errLineas = form.querySelector('#c-lineas-err');
@@ -127,7 +127,7 @@ export default function compras(main, ctx) {
       const fechaCompra = f.fecha.value === hoy ? new Date() : desdeClave(f.fecha.value);
       if (f.fecha.value !== hoy) fechaCompra.setHours(9, 0, 0);
       try {
-        const c = registrarCompra({ proveedorId: Number(f.proveedorId.value), factura: f.factura.value.trim(), fecha: fechaCompra.toISOString(), lineas: listas, usuario: ctx.usuario });
+        const c = await registrarCompra({ proveedorId: Number(f.proveedorId.value), factura: f.factura.value.trim(), fecha: fechaCompra.toISOString(), lineas: listas });
         aviso(`Compra ${c.numero} registrada: ${money(c.total)}.`);
         m.cerrar();
         pintar();

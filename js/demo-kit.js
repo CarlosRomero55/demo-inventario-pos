@@ -169,7 +169,8 @@ function avisoVivo(mensaje, { tipo = 'ok', accion } = {}) {
  * @param {Array}  o.recorrido     pasos del recorrido general
  * @param {object} o.escenarios    { nombre: { preparar, pasos } } para ?escenario=nombre
  * @param {Function} o.restablecer borra y vuelve a cargar los datos de ejemplo
- * @param {object} [o.simulacion]  { cadaMs: [min, max], tick: () => {mensaje, tipo, accion} | null }
+ * @param {object} [o.simulacion]  { cadaMs: [min, max], tick: () => {mensaje, tipo, accion} | null } (puede ser async)
+ * @param {Promise} [o.listo]      si la demo carga datos de un servidor, el recorrido espera a que estén listos
  */
 export function iniciarKit(o) {
   const claveVisto = `kit:${o.id}:recorrido-visto`;
@@ -205,10 +206,10 @@ export function iniciarKit(o) {
     clearTimeout(temporizador);
     if (!enVivo || !o.simulacion || document.hidden) return;
     const [min, max] = o.simulacion.cadaMs;
-    temporizador = setTimeout(() => {
+    temporizador = setTimeout(async () => {
       if (!recorridoActivo) {
         try {
-          const r = o.simulacion.tick();
+          const r = await o.simulacion.tick();
           if (r) avisoVivo(r.mensaje, r);
         } catch (e) { console.warn('Simulación:', e); }
       }
@@ -235,12 +236,13 @@ export function iniciarKit(o) {
   if (esc) {
     history.replaceState(null, '', location.pathname + location.hash);
     (async () => {
+      await o.listo;
       await esc.preparar?.();
       if (esc.pasos?.length) await recorrer(esc.pasos, { alTerminar: () => escribir(claveVisto, '1') });
     })();
   } else if (hayRecorrido && !leer(claveVisto)) {
     // Primera visita: el recorrido arranca solo (se puede cerrar y no vuelve a aparecer).
-    setTimeout(() => recorrer(o.recorrido, { alTerminar: () => escribir(claveVisto, '1') }), 700);
+    Promise.resolve(o.listo).then(() => setTimeout(() => recorrer(o.recorrido, { alTerminar: () => escribir(claveVisto, '1') }), 700));
   }
 
   return { avisar: avisoVivo, recorrer: (p) => recorrer(p) };
