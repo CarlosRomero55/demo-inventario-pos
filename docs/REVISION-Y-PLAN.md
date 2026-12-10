@@ -91,7 +91,7 @@ cabeceras de producción, capturas mostradas a Carlos y su aprobación.
   calcula el servidor, un cajero no puede saltarse el tope de descuento aunque edite la petición, y todas las
   funciones actuales siguen funcionando.
 
-**Estado (9/12/2026): construida y probada en local; falta desplegar.** Detalle de lo hecho:
+**Estado (9/12/2026): publicada.** Servidor en Render (`demo-inventario-pos.onrender.com`), base `pos` en Neon, probada de punta a punta en la vista previa de Vercel y aprobada por Carlos. Detalle de lo hecho:
 
 | Pieza | Cómo quedó |
 |---|---|
@@ -160,4 +160,5 @@ cabeceras de producción, capturas mostradas a Carlos y su aprobación.
 | Fecha | Cambio |
 |---|---|
 | 8/12/2026 | Revisión inicial y plan. H1 corregido y publicado. |
-| 9/12/2026 | Fase 1 construida y probada en local (servidor, RLS, roles, clientes, pantalla conectada). Pendiente: Neon + Render y aprobación de Carlos. |
+| 9/12/2026 | Fase 1 construida y probada en local (servidor, RLS, roles, clientes, pantalla conectada). |
+| 9/12/2026 | Neon + Render configurados por Carlos; prueba de punta a punta en la vista previa (venta V-001168, anulación como supervisor). Fase 1 publicada en `main` con el flujo «Mantener despierto». |

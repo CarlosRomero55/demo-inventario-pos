@@ -54,7 +54,7 @@ Al arrancar, el servidor aplica las migraciones: crea las tablas, el rol `pos_ap
 
 ## Después de publicar
 
-- Agregar el flujo «Mantener despierta» (igual que en la escuela) para que quien llega desde LinkedIn no espere
-  el arranque en frío. Las horas gratuitas de Render se comparten con la escuela (ver riesgos en el plan).
+- El flujo `.github/workflows/mantener-despierta.yml` pide `/api/salud` cada 10 minutos de lunes a sábado en
+  horario de oficina. Las horas gratuitas de Render se comparten con la escuela (ver riesgos en el plan).
 - Vigilar el espacio de Neon: cada tienda ocupa poco y se borra a las 24 horas; `MAX_TIENDAS` (400 por defecto)
   limita cuántas pueden existir a la vez.
